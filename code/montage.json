@@ -1,0 +1,5 @@
+{
+  "name": "K1",
+  "channels": ["C3", "Cz", "C4", "CP3", "CP1", "CPz", "CP2", "CP4"],
+  "note": "Fixed 8-channel montage for all experiments. ATCNet, BCI IV-2a, 9 seeds: 73.3% (22 ch: 80.7%). Beat I1 (mRMR, 71.3%) and random montages (~71%)."
+}
