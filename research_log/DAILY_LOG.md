@@ -16,19 +16,24 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 | Main model | ATCNet (Altaheri et al. 2023), `main_TrainValTest` protocol (80/20 train/val on session T, test on session E) |
 | Fixed reduced montage | **K1**, 8 ch: C3 Cz C4 CP3 CP1 CPz CP2 CP4 (`MI_BCI/code/montage.json`) |
 | Best result so far, 22 ch | **84.4%**: ATCNet + S&R + mirror augmentation (1 seed) |
-| Best result so far, 8 ch (K1) | **75.9%**: ATCNet + S&R + mirror augmentation (1 seed) |
+| Best result so far, 8 ch (K1) | **79.0%**: TCFormer within-subject, sr+mirror + EA (session-E reference) + AdaBN at test time, no extra labels (1 seed; +7.6 pp vs the same model without them, 9/9 subjects, p = 0.004). Offline: uses all unlabelled session-E trials; causal version untested. Other K1 results: 78.2% ATCNet pretrain (EA) + FT; 75.9% ATCNet S&R + mirror |
+| Best with few calibration trials (K1) | **67.8%** with 48 labelled trials (pretrained + FT) vs 54.6% from scratch; 63.9% with zero labels (zero-shot + AdaBN) |
 | Plain ATCNet reference | 80.7% (22 ch) / 73.3% (K1), 9 seeds |
-| Ideas ruled out | EA-ATCNet (attention across electrodes) lowers accuracy on both montages |
-| Candidate main model | **TCFormer** (Altaheri et al. 2025, Sci. Rep.), repo in `Models/TCFormer`; notebook `code/tcformer.ipynb` written 2026-12-02, not yet run |
-| Next step | Run `code/tcformer.ipynb` and `code/tcformer_ablation.ipynb` on Kaggle (channel reduction × S&R, paper-protocol check, K1 pretraining + fine-tuning); `code/pretraining.ipynb` (ATCNet) still queued |
+| Ideas ruled out | EA-ATCNet (attention across electrodes) lowers accuracy on both montages; TCFormer with a shared TCN (−6.2 pp), GAP readout (−5.3), last+GAP readout (unstable), covariance pooling (no effect) |
+| Candidate main model | **TCFormer** (Altaheri et al. 2025, Sci. Rep.), repo in `Models/TCFormer`. Plain TCFormer is below ATCNet (K1 70.4 vs 73.3; ch22 82.3 vs 84.4 with sr+mirror), but with EA + AdaBN it is the best K1 model (79.0) |
+| Default architecture | TCFormer with one transformer block shared across depth (`share_trans`, 58.7k weights on K1, 47% of TCFormer): same accuracy, fewer weights (2026-12-03 ablation) |
+| Noise threshold (single seed) | Mean Δ over 9 subjects < ~3 pp and single-subject Δ < ~5 pp are noise (3 independent runs of TCFormer K1: per-subject SD 3.4 pp) |
+| Next step | share_trans + EA + AdaBN (K1, 3 seeds); causal (online) EA + AdaBN; the same test-time adaptation on ATCNet and pretrain + FT models; then the remaining `tcformer.ipynb` jobs |
 
 ## Experiment index
 
 | Date | Experiment | Montage(s) | Headline | Folder / notebook |
 |---|---|---|---|---|
-| 2026-12-02 | TCFormer ablation: weight sharing, GAP readout, covariance pooling (queued) | K1, ch22 | – | `code/tcformer_ablation.ipynb` |
-| 2026-12-02 | TCFormer: channel reduction × aug, paper protocol, K1 pretrain/FT (queued) | ch22, L16, K1, I1, R1–R3, L4 | – | `code/tcformer.ipynb` |
-| 2026-12-02 | Cross-subject pretraining + fine-tuning strategies (queued) | K1, ch22 | – | `code/pretraining.ipynb` |
+| 2026-12-02 | TCFormer within-subject + EA / AdaBN at test time (Kaggle `ea-adabn`) | K1 | **79.0** EA(R_E)+AdaBN vs 71.5 (+7.6 pp, 9/9, p = 0.004); AdaBN alone +4.1, EA alone +3.5 | `results/tcformer_ea_adabn/`, `code/tcformer_ea_adabn.ipynb` |
+| 2026-12-03 | share_trans vs base + EA + AdaBN, offline vs online (causal) test-time adaptation, 3 seeds (queued) | K1 | – | `code/tcformer_share_tta_online.ipynb` |
+| 2026-12-03 | TCFormer ablation: weight sharing, GAP readout, covariance pooling (Kaggle `ablation`, 79/252 jobs) | K1 (all), ch22 (base, share_trans) | share_trans = base with 47% of the weights (K1 +0.6, ch22 +2.7 on 7 subj.); share_tcn −6.2, gap −5.3; covariance ±0.5 | `results/tcformer_ablation/`, `code/tcformer_ablation.ipynb` |
+| 2026-12-02 | TCFormer: channel reduction × aug + K1 LOSO pretrain/FT (148/306 jobs, time limit) | ch22, L16, K1, I1, R1 | ch22 sr+mirror 82.3 (ATCNet 84.4); K1 best 72.7 sr (ATCNet 75.9); below ATCNet on every montage | `results/tcformer/`, `code/tcformer.ipynb` |
+| 2026-12-02 | ATCNet cross-subject pretraining + fine-tuning (Kaggle `pretraining-atc`) | K1 (+ ch22 zero-shot) | FT full EA 78.2 (+2.5 pp); 48-trial few-shot +13.3 pp vs scratch (p = 0.008) | `results/pretraining_atc/`, `code/pretraining.ipynb` |
 | 2026-12-01 | Data augmentation (S&R, mirror) | K1, ch22 | sr+mirror: +2.2 / +3.4 pp; ch22 p = 0.008 | `results/augmentation/`, `code/augmentation.ipynb` |
 | 2026-12-01 | EA-ATCNet (electrode attention) | K1, ch22 | −6.0 / −9.9 pp vs ATCNet, ruled out | `results/ea_atcnet_results.png`, `code/channel_attention.ipynb` |
 | ~2026-11-30 | 8-channel montage selection (K1 vs mRMR vs random) | 8 ch subsets | K1 best (73.3%) | `Code/atcnet.ipynb` |
@@ -39,6 +44,289 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 ---
 
 ## Daily entries
+
+### 2026-12-03 (Thu, evening): inference pipeline with ATCNet weights (`code/Inference_pipeline/`)
+
+**Why:** we need a working classifier for the demo / realtime system now. The best K1 recipe (TCFormer + EA + AdaBN, 79.0%) never saved its weights: neither `tcformer_ea_adabn.ipynb` nor `tcformer_share_tta_online.ipynb` calls `torch.save`. Decision in chat: use the saved ATCNet sr+mirror K1 weights (75.9%) for now.
+
+**Work done**
+- Copied `ATCNet_sr+mirror_K1_A0{1..9}_run1.weights.h5` (Kaggle `augmentation`, Keras 3 format) into `code/Inference_pipeline/weights/`.
+- Rebuilt the training normalisation (`build_norm_stats.py`). Training used a StandardScaler per channel *and per time sample*, fitted on all 288 A0xT trials. It was not saved on Kaggle, so it was recomputed from the same data.
+- `mi_classifier.py`: `MIClassifier(subject).predict(eeg)` takes (8, 1000) = 4 s at 250 Hz from cue onset, in µV, K1 order. It returns a class name. It also accepts 22-channel input, a channel-name list, other sampling rates, and batches.
+- Local venv with TensorFlow 2.22 / Keras 3.15 (`code/Inference_pipeline/.venv`).
+
+**Results** (`evaluate.py`, session E)
+
+| Input | Mean acc (%) |
+|---|---|
+| 4.5 s, as in training | 75.9 (matches Kaggle exactly for every subject) |
+| **4 s, padded to the training position (default)** | **76.2** |
+| 4 s, model rebuilt for 1000 samples | 62.7 |
+
+**Analysis**
+- The 0.5 s before the cue carries no useful information. Zero-filling it costs nothing, but shortening the model input does (−13 pp), because the time-window slicing and pooling change.
+- About 200 ms per trial on CPU.
+
+**Next**
+- [ ] Add `torch.save` (weights + R_T + BN statistics) to `tcformer_share_tta_online.ipynb` before running it, so the TCFormer EA + AdaBN model can replace ATCNet in the pipeline.
+
+---
+
+### 2026-12-03 (Thu, later): notebook for share_trans + EA + AdaBN, offline vs online (`code/tcformer_share_tta_online.ipynb`)
+
+**Why:** the 79.0% K1 result used EA and AdaBN statistics from all 288 unlabelled session-E trials at once (offline). A realtime BCI sees one trial at a time. This run measures how much of the gain survives online, and whether the smaller `share_trans` model (58.7k weights) matches `base` (124.5k) under test-time adaptation.
+
+**Design**
+- Training as before: within-subject, A0xT 80/20 split (same indices), best-val checkpoint, TCFormer optimiser, 500 epochs, sr+mirror. Factors: model {share_trans, base} × training input {ea, z} × seeds {1, 2, 3} × 9 subjects = **108 trainings** (about 5–6 h on 2× T4). `ea` jobs for all seeds run first, so a cut-off run still answers the main question.
+- **Session E is now processed in recording order** (6 runs × 48 trials, new loader `tta_lib.load_session_ordered`). Earlier runs shuffled it, which did not matter offline but does online.
+- Offline conditions (all 288 E trials): `stored`, `off|RT|adabn`, `off|RE|stored`, `off|RE|adabn` (the 79% condition); for z: `stored`, `off|adabn`.
+- Online conditions (trial t uses session-E trials 1…t only; the current trial's own unlabelled EEG is included because it is available before the decision):
+  - `on|cum`: running EA reference + running BN statistics, cumulative, starting from the training statistics counted as n0 = 10 pseudo-trials;
+  - `on|cum|past`: strictly trials 1…t−1;
+  - `on|cum|noprior`: n0 = 0;
+  - `on|ema`: exponential moving average, α = 1/48 (tracks drift within the session);
+  - `on|bn_only` (ea): online BN, EA fixed at R_T;
+  - `on|calib12` / `on|calib48`: unlabelled calibration block of 12 / 48 trials, then frozen.
+- Online BN is implemented by patching each BatchNorm's forward on a copy of the trained model. Each layer updates its running mean / second moment with the current trial's activations in network order, then normalises.
+- Scoring on all 288 trials and on a **common window, trials 49–288**, so calibration conditions are compared on the same trials. Also: per-run accuracy, accuracy vs trial index, predicted-class counts (collapse check), online latency (ms/trial).
+- Checks in the notebook:
+  - session E in recording order matches the original loader;
+  - online EA without a prior ends exactly at R_E;
+  - patched BN with frozen statistics reproduces the stored model;
+  - strictly causal online gives the stored prediction on trial 1;
+  - online BN without a prior ends close to offline AdaBN for the first layer;
+  - latency;
+  - share_trans trains.
+- Local verification: every cell parses; on real data for all 9 subjects, the recording-order loader matches the original loader, each E session is 6 runs × 48 trials, and online EA without a prior ends exactly at R_E. Torch is not installed locally, so the torch parts (online BN, training) are checked only by the notebook's own check cell on Kaggle. Run once with `SMOKE_TEST = True` first if in doubt (about 5 min).
+- Side finding: the T→E covariance shift ‖R_T − R_E‖ / ‖R_E‖ is large for **A02 (0.67)** and **A05 (0.38)** and ≤ 0.10 for everyone else. These are exactly the subjects where EA / AdaBN mattered most, or where models collapsed (A05).
+
+**Next**
+- [ ] Run `tcformer_share_tta_online.ipynb` on Kaggle (2× T4, about 5–6 h) and log the results.
+- [ ] Decide the realtime recipe from `on|cum` / `on|ema` / `on|calib12` vs `off|RE|adabn` (the cost of being causal), and share_trans vs base.
+
+---
+
+### 2026-12-03 (Thu): TCFormer ablation results (ideas 1–3)
+
+- Kaggle `ablation` (10.6 h, 2× T4, stopped by the safety limit): 79 of 252 jobs finished. **K1 is complete for all 7 variants (seed 1).** ch22: base 9/9, share_trans 7/9 (A08, A09 missing). No seed 2 and no other ch22 variants. Settings: sr+mirror, 1000 epochs, TCFormer optimiser, 80/20 split, best-val checkpoint, z-score, no EA/AdaBN. Checks passed: `base` reproduces TCFormer exactly; iSQRT matches eigh to 1.9e-7; no NaN epochs.
+- Files: `results/tcformer_ablation/` (`analyze_ablation.py`, `tables/summary.csv`, `tables/per_subject_test.csv`, `tables/jobs.csv`, `tables/run_to_run_K1_base.csv`, `figures/`, raw log in `kaggle_output/`).
+
+| Montage | Variant | Idea | Weights | Test acc (%) | Δ vs base | Wins | p (kernel, exact) | Worst subject | Worst class | min/train |
+|---|---|---|---|---|---|---|---|---|---|---|
+| K1 | base | TCFormer unchanged | 124.5k | 71.5 ± 13.4 | – | – | – | 42.7 | 51.1 | 22.9 |
+| K1 | **share_trans** | 1a one transformer block reused 5× | **58.7k (47%)** | **72.2 ± 11.2** | +0.6 | 6/9 | 0.71 | 53.8 | **56.5** | 21.9 |
+| K1 | share_tcn | 1b one TCN shared by the 4 groups | 111.5k | 65.4 ± 17.5 | **−6.2** | 3/9 | 0.18 | 45.8 | 46.0 | 22.9 |
+| K1 | gap | 2a GAP readout | 124.5k | 66.3 ± 15.7 | **−5.3** | 4/9 | 0.24 | 47.9 | 37.8 | 23.0 |
+| K1 | last_gap | 2b last + GAP readout | 124.5k | 69.8 ± 19.0 | −1.7 | 6/9 | 0.91 | 36.1 | 52.0 | 23.1 |
+| K1 | cov_sqrt | 3a covariance branch, matrix sqrt | 126.0k | 71.9 ± 10.2 | +0.4 | 4/9 | 1.0 | 53.1 | 55.1 | 29.5 |
+| K1 | cov_log | 3b covariance branch, matrix log | 126.0k | 71.0 ± 12.4 | −0.5 | 5/9 | 0.76 | 44.1 | 55.7 | 29.4 |
+| ch22 | base | | 127.2k | 80.9 ± 9.3 | – | – | – | 68.1 | 65.7 | 60.1 |
+| ch22 | **share_trans** | | **61.4k** | 83.6 ± 9.4 (7 subj.) | **+2.7** (same 7 subj.) | 5/7 (1 tie) | 0.063 | 70.8 | **72.6** | 59.4 |
+
+K1 per subject (%):
+
+| Variant | A01 | A02 | A03 | A04 | A05 | A06 | A07 | A08 | A09 |
+|---|---|---|---|---|---|---|---|---|---|
+| base | 77.8 | 42.7 | 90.3 | 69.8 | 66.0 | 63.9 | 77.1 | 78.1 | 78.1 |
+| share_trans | 80.2 | 53.8 | 92.7 | 65.3 | 71.5 | 64.6 | 71.5 | 80.2 | 69.8 |
+| share_tcn | 78.8 | 45.8 | 94.4 | 45.8 | 52.8 | 49.3 | 76.7 | 75.0 | 69.8 |
+| gap | 80.2 | 47.9 | 89.2 | 53.8 | 50.7 | 51.4 | 66.3 | 78.5 | 78.5 |
+| last_gap | 82.3 | 36.1 | 94.1 | 71.5 | 41.3 | 70.1 | 78.5 | 79.2 | 75.3 |
+| cov_sqrt | 77.8 | 53.1 | 88.2 | 65.3 | 66.7 | 66.7 | 79.2 | 77.8 | 72.6 |
+| cov_log | 78.5 | 44.1 | 89.9 | 71.2 | 66.3 | 64.9 | 73.6 | 74.7 | 75.7 |
+
+![TCFormer ablation, K1](images/2026-12-03_tcformer_ablation_K1.png)
+
+![Run-to-run noise and ch22 share_trans](images/2026-12-03_tcformer_ablation_noise_ch22.png)
+
+**How big must a difference be? (new noise estimate)**
+- We now have **three independent runs of the same TCFormer K1 sr+mirror recipe**: this `base` (71.5), `tcformer.ipynb` (70.7) and `ea-adabn` z|stored (71.5, 500 epochs). The 9-subject means agree within 0.8 pp, but single subjects move a lot: per-subject SD 3.4 pp on average (median 2.1; A05 12.4: 66.0 / 45.8 / 68.4).
+- From noise alone, a paired 9-subject mean Δ between two single-seed runs has an SD of about **1.6 pp**, so **|Δ| < ~3 pp is not distinguishable from noise**. Per-subject changes under ~5 pp mean nothing, and A05 is unreliable in any single run.
+- On ch22 the two runs of base (80.9 vs 82.3) differ by 2.5 pp per subject on average.
+
+**Analysis**
+- **Weight sharing across depth (share_trans) works: same accuracy with 47% of the weights.** K1 +0.6 pp (noise), 6/9 subjects, better worst class (56.5 vs 51.1) and lower spread across subjects (SD 11.2 vs 13.4). On ch22 it is +2.7 pp on 7 subjects (p = 0.063), with the clearest gain on A05 (+10.7). The 5 transformer blocks held 66% of the weights; reusing one block acts as a regulariser for ~230 training trials, like ALBERT / Universal Transformers. **The decision rule set before the run is met: use share_trans as the default from now on** (smaller model, also better for realtime/embedded inference). It does not save training time, though: depth and compute are unchanged (21.9 vs 22.9 min).
+- **Sharing the TCN across the 4 feature groups (share_tcn) hurts: −6.2 pp.** The drop is concentrated on A04 (−24), A05 (−13) and A06 (−15). On A04 even validation collapsed (39.7%), so training itself failed. The 4 groups carry different features (from different temporal kernels), and they need their own temporal filters. Sharing helps where layers repeat the same operation (depth), not where they process different inputs (groups).
+- **Global average pooling readout (gap) hurts: −5.3 pp**, and the worst class drops to 37.8%. A04–A07 lose 11–16 pp. In vision, GAP works because the label does not depend on where the object is. In MI the timing matters (the ERD develops over the trial), and averaging over time washes that out. TCFormer's last-step TCN readout already has a receptive field covering the whole window, so it does not need GAP. **last_gap** (mean of both readouts) is −1.7 on average (noise) but unstable: A05 −24.7 and A02 −6.6, SD 19.0. Rejected too.
+- **Covariance (second-order) pooling does nothing: +0.4 (sqrt) / −0.5 (log)** and costs +30% training time. For cov_log, the per-subject Δ has an SD of only 2.0 pp: the zero-initialised branch probably stays close to zero and the model ignores it. The covariance information is apparently already captured by the depthwise spatial conv. Rejected (it could still be tried without zero-init, or as the only head).
+- **Validation accuracy ranks jobs well (ρ = 0.82 over 63 K1 jobs)**, and failed trainings show up on validation (share_tcn A04 val 39.7). But choosing the variant per subject by best validation gives only 72.3% (vs base 71.5), so validation cannot pick per-subject architectures.
+- **The val → test gap is 10–14 pp for every variant.** No architecture change touched the session shift. Compare: EA + AdaBN gave +7.6 pp on the same model; the best architecture change gave +0.6 pp. **Effort should go to cross-session robustness / test-time adaptation, not architecture tweaks.**
+
+**Decisions**
+- New default model: **TCFormer with a shared transformer block (share_trans)**, 58.7k weights on K1.
+- Ruled out: share_tcn, gap, last_gap, cov_sqrt, cov_log (K1). Do not re-run them on ch22: re-running the notebook should be trimmed to base + share_trans (ch22 A08/A09, then seed 2), not the remaining 173 jobs.
+- Judge single-seed differences against the ~3 pp noise threshold for means and ~5 pp for single subjects.
+
+**Next**
+- [ ] share_trans + EA + AdaBN (K1), paired against base + EA + AdaBN, 3 seeds. If it holds, this becomes the K1 pipeline (~59k weights).
+- [ ] Finish share_trans vs base on ch22 (A08, A09), then seed 2 for both montages.
+- [ ] Ideas 4–6 (inception/dilated branches, ResNeXt spatial grouping, regional grouping) only after the test-time adaptation work, since architecture changes so far give < 3 pp.
+
+---
+
+### 2026-12-02 (Wed, late night): TCFormer + EA + AdaBN at test time: results
+
+- Kaggle `ea-adabn` (58 min, 2× T4): TCFormer, K1, within-subject (train A0xT 80/20, test A0xE), 500 epochs, sr+mirror, 1 seed. Two trainings per subject (`z`, `ea`) and six test conditions with no retraining. Sanity checks passed: EA gives mean covariance = I within 1e-5; mirror and EA commute; AdaBN changed only the 36 BN statistics tensors.
+- Files: `results/tcformer_ea_adabn/` (`analyze_ea_adabn.py`, `tables/summary.csv`, `tables/per_subject.csv`, `tables/per_subject_effects.csv`, `figures/`, raw log in `kaggle_output/`).
+
+| Condition | Acc (%) | Δ vs baseline | Wins | Wilcoxon p | κ | Worst class | Tongue |
+|---|---|---|---|---|---|---|---|
+| z-score, stored BN (baseline) | 71.5 ± 12.3 | – | – | – | 0.620 | 52.6 | 69.8 |
+| z-score + AdaBN | 75.6 ± 11.7 | +4.1 | 8/9 | 0.016 | 0.675 | 62.8 | 75.9 |
+| EA (R_T), stored BN | 74.9 ± 11.2 | +3.4 | 7/9 | 0.11 | 0.666 | 58.6 | 76.4 |
+| EA (R_T) + AdaBN | 78.4 ± 10.2 | +6.9 | **9/9** | **0.004** | 0.712 | 66.2 | 76.1 |
+| EA (R_E), stored BN | 75.7 ± 10.5 | +4.2 | 7/9 | 0.02 | 0.676 | 59.6 | 73.8 |
+| **EA (R_E) + AdaBN** | **79.0 ± 10.0** | **+7.6** | **9/9** | **0.004** | **0.721** | **67.1** | 75.9 |
+
+p values come from the kernel (exact two-sided test). 0.004 is the smallest p possible with 9 subjects. With a Bonferroni correction over 5 comparisons (threshold 0.01), only the two EA + AdaBN conditions survive.
+
+Paired per-subject effects (pp, same trained weights):
+
+| Effect | A01 | A02 | A03 | A04 | A05 | A06 | A07 | A08 | A09 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|
+| EA (R_T), stored BN | +7.0 | +11.8 | 0.0 | +3.5 | −7.6 | +4.2 | +0.7 | +3.5 | +8.0 | +3.5 |
+| AdaBN (z-score) | +0.4 | +8.6 | +0.7 | +0.7 | +1.4 | +7.3 | +13.9 | +4.9 | −0.7 | +4.1 |
+| AdaBN on top of EA (R_T) | +0.3 | +3.4 | +0.7 | +1.4 | +10.7 | +2.0 | +13.2 | +0.3 | −0.7 | +3.5 |
+| R_E vs R_T (with AdaBN) | −0.3 | +2.1 | 0.0 | −1.1 | +0.7 | +1.8 | +2.1 | +0.7 | −0.4 | +0.6 |
+| Total: EA (R_E) + AdaBN | +7.0 | +17.3 | +0.7 | +3.8 | +3.8 | +8.0 | +16.0 | +4.5 | +6.9 | +7.6 |
+
+![TCFormer EA + AdaBN per subject](images/2026-12-02_tcformer_ea_adabn_per_subject.png)
+
+![Per-subject effects](images/2026-12-02_tcformer_ea_adabn_effects.png)
+
+The cross-model figure now includes this result (8-ch panel, TCFormer dash-dot line):
+
+![All models per subject](images/2026-12-02_tcformer_vs_atcnet_conformer_per_subject.png)
+
+**Analysis**
+- **New best K1 result: 79.0%, with no extra labels and no data from other subjects.** It beats ATCNet pretrain + FT (78.2%, which needs 8 other subjects) and ATCNet with sr+mirror (75.9%). The gap to 22 channels (ATCNet ch22, 84.4%) shrinks from about 8.5 pp to about 5 pp. It is also our most consistent result: every subject improves, the SD is the lowest (10.0), and the worst subject scores 64.9% (A02) instead of 47.6%.
+- **Session shift was the main source of error, and test-time adaptation fixes much of it.** Session-T validation is 81.8% (z) and 88.3% (EA), but session-E accuracy with stored BN is only 71.5% and 74.9%, a 10–13 pp gap. Correcting the test-time statistics recovers more than half of that gap without any retraining.
+- **EA and AdaBN fix different subjects, so they complement each other.** EA helps A01, A02 and A09 (+7 to +12 pp): their spatial covariance is unusual, and whitening it helps even with the training BN statistics. AdaBN helps A07, A06, A02 and A08 (+5 to +14 pp): their features drift between sessions. The two gains are not correlated (ρ = −0.12). Together they are close to additive: +3.5 and +4.1 separately, +6.9 together with R_T.
+- **EA alone can hurt, and AdaBN protects against that.** A05 drops 7.6 pp with EA and stored BN, because aligning with R_T leaves session E away from identity and the stored BN statistics no longer match. EA + AdaBN gives A05 +3.8 pp instead. Rule: **never use EA without matching test-time statistics** (R_E or AdaBN). This probably also explains the A05 collapses to 25% in pretrain + FT (TCFormer, and ATCNet with z-score).
+- **R_E vs R_T matters little once AdaBN is on** (+0.6 pp): re-estimating BN already covers most of what R_E adds. For the realtime system, AdaBN is the important part and R_E is optional.
+- **Classes become more balanced:** worst-class recall 52.6% → 67.1%, κ 0.62 → 0.72, tongue +6 pp.
+- **No harm on easy subjects** (A03 was already at 91%, +0.7 pp). The AdaBN gain tends to be larger for weaker subjects (ρ = −0.40, not significant).
+- **Run-to-run noise:** the baseline here (z-score, stored BN: 71.5%) is the same recipe as `tcformer.ipynb` K1 sr+mirror (70.7%), yet A05 scores 68.4% here and 45.8% there, and A09 71.2% vs 77.1%. The earlier A05 collapse was partly bad luck. Single-seed per-subject numbers can move by 5 pp or more even when the mean moves less than 1 pp. Paired comparisons within this run are fine (same weights); comparisons across runs are not.
+
+**Caveats**
+- **Offline / transductive:** AdaBN and R_E used all 288 unlabelled, class-balanced session-E trials at once. A realtime system sees trials one at a time, and the stream may not be balanced. The causal version (statistics from the trials seen so far, or a short unlabelled block at the start of the session) must be tested before claiming 79% for the realtime system.
+- 1 seed, TCFormer only, K1 only.
+
+**Next**
+- [ ] Causal EA + AdaBN: running estimates after the first 10 / 20 / 48 trials of session E, or from a short unlabelled block at the start of the session.
+- [ ] Apply the same test-time adaptation to ATCNet (K1 and ch22) and to the pretrain + FT models. Pretraining fixes subject shift and EA + AdaBN fixes session shift, so their gains could add up.
+- [ ] Repeat with 3 paired seeds before putting the number in the thesis.
+- [ ] Default K1 pipeline from now on: EA on the training data + AdaBN (and R_E) at test time.
+
+### 2026-12-02 (Wed, late night): TCFormer first results vs ATCNet and EEG-Conformer
+
+- Kaggle log `notebookab3c874e63.log`: 148 of 306 jobs finished in 11.2 h (safety limit), 1 seed, within-subject (train A0xT, test A0xE). R1 sr only 4/9 subjects; paper-protocol and R2/R3/L4 jobs did not run.
+- Plotted per-subject accuracy for all models, 8 ch (K1) and 22 ch: `results/tcformer/plot_model_comparison.py` → `fig_model_comparison_per_subject.png`, table `model_comparison_per_subject.csv`.
+
+| Montage | Setting | TCFormer | ATCNet | EEG-Conformer |
+|---|---|---|---|---|
+| ch22 | no aug | 76.7 | 80.7 (9-seed) | 66.5 |
+| ch22 | sr | 81.7 (+5.0, 9/9, p = 0.004) | 82.1 | – |
+| ch22 | sr+mirror | 82.3 (+5.6, 7/9, p = 0.023) | **84.4** | – |
+| L16 | none / sr / sr+mirror | 73.2 / 76.4 / 76.5 | – | – |
+| K1 | no aug | 70.4 | 73.3 (9-seed) | 62.0 (lit_8, not K1) |
+| K1 | sr | 72.7 | 73.5 | – |
+| K1 | sr+mirror | 70.7 (A05 45.8) | 75.9 | – |
+| K1 | LOSO pretrain + FT | 72.1 (A05 25.0) | **78.2** | – |
+| I1 / R1 | none | 67.6 / 68.6 | 71.3 / 70.4 | – |
+
+TCFormer K1 LOSO extras: zero-shot 54.7, + AdaBN 57.7; 48 trials scratch 51.7 vs FT 65.9.
+
+![TCFormer vs ATCNet vs Conformer per subject](images/2026-12-02_tcformer_vs_atcnet_conformer_per_subject.png)
+
+**Analysis**
+- **TCFormer is below ATCNet on every montage and setting** (−2 to −4 pp no aug, −2 to −6 pp with the best recipe). Not yet near the paper's 84.8%; our run is 1 seed and uses our own split/epochs, so a protocol gap is possible.
+- **TCFormer depends more on augmentation than ATCNet**: S&R alone gives +5.0 pp on ch22 (9/9 subjects), vs +1.1 pp for ATCNet. With 22 ch the transformer is data-hungry; with 8 ch the gain shrinks (+2.2 sr, +0.3 sr+mirror).
+- **A05 breaks TCFormer on K1**: 63.5 no aug → 45.8 sr+mirror → 25.0 (chance) after pretrain+FT. The same session-shift collapse seen with ATCNet z-score FT. Without A05, TCFormer K1 sr+mirror ≈ 73.8 and FT ≈ 78.0.
+- **EEG-Conformer is far behind** (−14 pp vs ATCNet on 22 ch), worst on A02/A05/A06, as before.
+- Hard subjects (A02, A05, A06) drive all differences between models; easy subjects (A01, A03, A07) are within ~3 pp across models.
+
+**Next**
+- [ ] Re-run the remaining 149 TCFormer jobs (re-run notebook resumes), then add seed 2.
+- [ ] Use EA for TCFormer pretrain/FT (ATCNet only stopped collapsing on A05 with EA).
+- [ ] Unless the paper-protocol check recovers ~84%, keep ATCNet as the main model.
+
+### 2026-12-02 (Wed, night): ATCNet cross-subject pretraining results
+
+**Work done**
+- Downloaded the Kaggle kernel `pretraining-atc` (after making it public, because the local CLI login had expired). Kept results only, without the 208 MB of weights, in `results/pretraining_atc/kaggle_output/`.
+- 134 of 180 jobs finished. **K1 seed 1 is complete** (16 methods × 9 subjects). ch22 fine-tuning and scratch, one ch22 pretraining and all seed-2 repeats did not run before the time limit.
+- Wrote `results/pretraining_atc/analyze_pretraining.py`. It produces 5 tables, 2 figures and `SUMMARY.md`.
+
+**Experiment: ATCNet LOSO pretraining → adaptation (K1, sr+mirror, seed 1)**
+- Pretraining uses the other 8 subjects (T+E, 4,608 trials), 10% validation and early stopping. Fine-tuning and scratch use the usual 80/20 split of session T and test on session E.
+
+| method | labelled target trials | acc (%) | Δ vs scratch (EA) |
+|---|---|---|---|
+| **FT full, EA** | 288 | **78.2** | **+2.5** (6/9, p = 0.10) |
+| LP-FT, EA | 288 | 77.6 | +1.9 |
+| FT freeze-temporal, EA | 288 | 77.2 | +1.4 |
+| scratch, EA / z-score | 288 | 75.7 / 75.4 | – |
+| FT full, z-score | 288 | 72.3 (A05 collapsed to 25%) | −3.5 |
+| FT spatial+heads, EA | 288 | 67.0 | −8.8 (0/9) |
+| FT heads only, EA | 288 | 64.6 | −11.1 (0/9) |
+| **few-shot FT full, EA** | **48** | **67.8** | **+13.3 vs few-shot scratch** (8/9, p = 0.008) |
+| few-shot scratch, EA | 48 | 54.6 | |
+| zero-shot + AdaBN, EA | 0 | 63.9 | |
+| zero-shot, EA / z-score | 0 | 60.0 / 55.6 | |
+
+ch22 zero-shot (8 subjects): 67.1%, or 71.5% with AdaBN.
+
+![Accuracy vs calibration trials](images/2026-12-02_pretrain_atc_calibration_curve.png)
+
+![Per-subject gain vs scratch](images/2026-12-02_pretrain_atc_per_subject_gain.png)
+
+![All methods (kernel figure)](images/2026-12-02_pretrain_atc_all_methods.png)
+
+**Analysis / notes**
+- **The value of pretraining is calibration time, not peak accuracy.** With 48 labelled trials it adds +13 pp. With a full session it adds +2.5 pp, which is not significant with one seed. Our scratch baseline is already strong: sr+mirror reaches 75.4%, reproducing the augmentation run's 75.9%. That is why the gain is smaller than in the literature (EEGNet 73 → 81%).
+- **EA helps every cross-subject setting and costs nothing:** zero-shot +4.4 pp, AdaBN +3.9 pp on top, and it stops fine-tuning from collapsing. Within-subject it is neutral (+0.4 pp).
+- **Partial fine-tuning does not work.** Training only the spatial conv + heads costs −9 pp, and heads only costs −11 pp. Freezing the temporal conv is fine (−1 pp vs full FT). So ATCNet's temporal filters transfer between people, but the attention and TCN layers are subject-specific. This goes against the idea that only the spatial filter is subject-specific.
+- **Session shift on A05:** the z-score FT model had 79% validation accuracy on session T but predicted "foot" for all 288 session-E trials. The spatial+heads EA model predicted "tongue" for 267 of 288. Every pretrained variant is worse than scratch on A05, and validation accuracy on T did not warn about it. For a realtime system, a check on the class balance of predictions during use would catch this.
+- **Coverage matters for transfer:** source validation was 74.8% but target zero-shot only 60.0% (a 15 pp gap from subject shift). Zero-shot on ch22 is 7–8 pp better than on K1.
+- The gain is not tied to weak subjects (ρ = −0.13). A01 gains as much as A02, A04 and A06.
+
+**Decisions / next steps**
+- [ ] Default K1 recipe for the realtime system: EA + pretrain on other subjects + full fine-tuning (lr 1e-4) on whatever calibration data is available.
+- [ ] Rerun the missing jobs: seed 2 for FT full EA, spatial+heads and scratch z, plus ch22 FT and scratch, to confirm the +2.5 pp.
+- [ ] Map the calibration curve between 48 and 288 trials (e.g. 24 / 96 / 144) to find how much calibration is enough.
+- [ ] Try the same pretraining with TCFormer once `tcformer.ipynb` has run (its notebook already includes K1 LOSO pretraining).
+
+**Follow-up discussion: what this run teaches if we do NOT fine-tune per user**
+- **Session shift is the main error, not overfitting the training trials.** Scratch models score 86% on the session-T validation split but 75% on session E (a 10–11 pp gap for both z-score and EA). A05 is the extreme case. Improvements should target cross-session robustness, and validation on T is optimistic for model selection.
+- **EA within one subject is neutral on average (+0.4 pp) but not per subject:** A04 +7.9 pp (worst class 37.5% → 69.4%), A03 +3.9 pp, A05 −6.3 pp, A06 −4.9 pp. It balances the classes (mean worst class 56.5% → 61.1%, tongue 70% → 75%).
+- **Label-free test-time adaptation works:** AdaBN added +3.9 pp across subjects. It has never been tried on our within-subject models for the T → E session shift. This is the cheapest next experiment, since no retraining is needed.
+- **Data quantity is the strongest lever:** from scratch, 48 → 288 trials takes accuracy from 54.6% to 75.7%. Other subjects' data gave +2.5 pp. They could also be used through joint training (target + other subjects in one training run) without a separate fine-tuning stage.
+- **Training had not converged at 500 epochs:** 15 of 18 scratch runs had their best epoch at ≥ 380. Mean val loss was still falling from epoch 400 to 500 (EA 0.59 → 0.55), although val accuracy was almost flat (+0.3 pp). Longer training or a cosine schedule (TCFormer uses 1000 epochs) may give a little.
+- **Architecture prior:** ATCNet's temporal conv transfers across subjects (freezing it costs only 1 pp), but the spatial conv + heads alone cannot adapt (−9 pp). Subject differences live in the attention/TCN layers too, not only in spatial filtering. This is consistent with electrode attention (EA-ATCNet) failing.
+- **Zero-calibration option:** EA + AdaBN gives 63.9% on K1 and 71.5% on ch22 with no labels at all. For a plug-and-play system, montage coverage matters more than within-subject (+7.6 pp for 22 ch). Note that AdaBN here used the whole session E offline; an online running-statistics version is untested.
+- **Reproducibility:** scratch z-score with sr+mirror gave 75.4% here vs 75.9% in the augmentation run, so the recipe is stable.
+- [x] Test AdaBN (and EA) at test time on within-subject scratch models, using session-E statistics. (Done for TCFormer on 2026-12-02: +7.6 pp; see that entry.)
+- [ ] Add session-shift augmentation (per-channel amplitude scaling, small covariance perturbation) next to sr+mirror.
+- [ ] Try 1000 epochs / cosine for ATCNet scratch.
+
+**Then: notebook for within-subject EA + AdaBN (`code/tcformer_ea_adabn.ipynb`)**
+- Normal single-subject training (train on A0xT, test on A0xE of the same subject), TCFormer, K1, 500 epochs, sr+mirror, 9 subjects, 1 seed. Two trainings per subject: `z` (z-score) and `ea` (session T aligned with R_T^(-1/2), then z-score).
+- Six test conditions from those two models, with no retraining:
+  - z-score with stored BN, or z-score + AdaBN;
+  - EA with the training matrix R_T, or with session E's own matrix R_E;
+  - each EA option with stored BN or AdaBN.
+- R_E and AdaBN use all of session E without labels ("total", offline). The causal version, which uses only the trials seen so far, is the next step.
+- Checks:
+  - after EA the mean covariance is I (1e-5);
+  - mirror and EA commute, so sr+mirror stays valid on aligned data;
+  - session E aligned with R_T still deviates from I by up to 0.34 (the session shift);
+  - AdaBN changes only BN statistics.
+- Smoke-tested locally on CPU.
+- [x] Run on Kaggle (took 58 min) and log the results (see the TCFormer + EA + AdaBN results entry).
+- [ ] Causal version: R_E and BN statistics from the trials seen so far.
+
+---
 
 ### 2026-12-02 (Wed, evening): TCFormer ablation notebook (ideas 1–3)
 
@@ -63,8 +351,8 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 - Fix after the smoke test: the covariance branch's output layer is now zero-initialised. Before, the covariance variants started at loss 2.3 vs 1.4, because the branch added random logits. Now training starts exactly as base, like EA-ATCNet's small γ.
 
 **Decisions / next steps**
-- [ ] Run `tcformer_ablation.ipynb` on Kaggle (about 6–8 h for seed 1) and log the results. Treat |Δ| < ~2 pp as no effect (single seed).
-- [ ] If share_trans matches base at less than half the weights, use it as the default for later rounds.
+- [x] Run `tcformer_ablation.ipynb` on Kaggle (about 6–8 h for seed 1) and log the results. Treat |Δ| < ~2 pp as no effect (single seed). (Done 2026-12-03: 10.6 h, K1 complete; the measured noise threshold is ~3 pp.)
+- [x] If share_trans matches base at less than half the weights, use it as the default for later rounds. (Yes: 47% of the weights, +0.6 pp K1, +2.7 pp ch22 → new default.)
 
 ---
 
