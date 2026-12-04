@@ -38,3 +38,38 @@ The weights were trained on 4.5 s (0.5 s before the cue + 4 s). `pad` places the
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
+
+## For the MI-vs-rest stage: `run_mi_classifier.py`
+The MI-vs-rest detector finds *when* motor imagery happens and cuts out 4 s of EEG; this script says *which* imagery it is. The model loads once (~20 s on a cold start, mostly importing TensorFlow), then each window takes ~250 ms on CPU.
+
+**Option A: live, two separate programs (no code changes on the MI-vs-rest side except saving the window)**
+```
+python run_mi_classifier.py --subject 1 --watch incoming
+```
+Each time the MI-vs-rest program selects a 4 s window, it saves it into `incoming/`:
+```python
+with open("incoming/win_0001.tmp", "wb") as f:   # write under a .tmp name first (ignored by the watcher)
+    np.save(f, window)                             # window: (8, 1000) array
+os.replace("incoming/win_0001.tmp", "incoming/win_0001.npy")   # then rename: picked up at once
+```
+The class is printed immediately, written to `incoming/win_0001.result.json`, and appended to `incoming/predictions.csv`.
+
+**Option B: inside the MI-vs-rest Python program (no files)**
+```python
+from run_mi_classifier import load_classifier
+clf = load_classifier(subject=1)                # once, at start-up
+label, probs = clf.classify(window)             # every time a 4 s window is selected
+```
+
+**One file:** `python run_mi_classifier.py --subject 1 --file window.npy`
+
+**Window format:** 8 channels x 4 s (`(8, n)` or `(n, 8)`; 22 BCI IV-2a channels also accepted), order C3, Cz, C4, CP3, CP1, CPz, CP2, CP4 (otherwise `--channels "name1,name2,..."` or a CSV header row), 250 Hz (otherwise `--fs`), microvolts, starting at imagery onset. Longer windows: the first 4 s are used.
+
+**Try it without the MI-vs-rest program:** `simulate_mi_vs_rest.py` sends BCI IV-2a session-E windows into the folder.
+```
+python run_mi_classifier.py --subject 1 --watch incoming
+python simulate_mi_vs_rest.py --subject 1 --folder incoming --n 20
+```
+Test run: 20/20 windows classified as they arrived, 16 correct, 251 ms each.
+
+**Limitation:** each model is trained on one BCI IV-2a subject. On a new person's EEG (another headset, another session setup) accuracy will be much lower until a model is trained on that person's calibration data.

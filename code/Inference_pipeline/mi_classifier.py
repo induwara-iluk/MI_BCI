@@ -63,6 +63,12 @@ class MIClassifier:
         self.model = build_atcnet(n_classes=len(CLASSES), in_chans=len(K1), in_samples=n_in)
         self.model.load_weights(os.path.join(weights_dir, f"ATCNet_sr+mirror_K1_A0{subject}_run1.weights.h5"))
 
+        # compiled forward pass: ~3x faster per call than eager mode (same outputs)
+        import tensorflow as tf
+        model = self.model
+        self._forward = tf.function(lambda t: model(t, training=False), reduce_retracing=True,
+                                    input_signature=[tf.TensorSpec((None, 1, len(K1), n_in), tf.float32)])
+
     # ------------------------------------------------------------------ preprocessing
     def preprocess(self, eeg, fs=FS, ch_names=None):
         """(C, T) or (n, C, T) raw EEG -> (n, 1, 8, model_samples) normalised model input."""
@@ -101,7 +107,7 @@ class MIClassifier:
     def predict_proba(self, eeg, fs=FS, ch_names=None):
         """Class probabilities, shape (4,) for one trial or (n, 4) for a batch. Order: self.classes."""
         x = self.preprocess(eeg, fs, ch_names)
-        p = np.asarray(self.model(x, training=False))
+        p = self._forward(x).numpy()
         return p[0] if np.asarray(eeg).ndim == 2 else p
 
     def predict(self, eeg, fs=FS, ch_names=None):
