@@ -30,6 +30,7 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 
 | Date | Experiment | Montage(s) | Headline | Folder / notebook |
 |---|---|---|---|---|
+| 2026-12-04 | ASR preprocessing check: EEGNet on raw vs filtered vs filtered+ASR, 3 seeds (notebook ready, not yet run) | 8 ch (C3 Cz C4 FC3 FC4 CP3 CP4 Pz) | pending | `code/asr_validation_eegnet.ipynb` |
 | 2026-12-02 | TCFormer within-subject + EA / AdaBN at test time (Kaggle `ea-adabn`) | K1 | **79.0** EA(R_E)+AdaBN vs 71.5 (+7.6 pp, 9/9, p = 0.004); AdaBN alone +4.1, EA alone +3.5 | `results/tcformer_ea_adabn/`, `code/tcformer_ea_adabn.ipynb` |
 | 2026-12-03 | share_trans vs base + EA + AdaBN, offline vs online (causal) test-time adaptation, 3 seeds (Kaggle `tcformer-share-tta-online`) | K1 | online = offline (78.5 / 78.8 vs 78.3 / 79.0 on trials 49–288); +7.7 pp vs z-score, 9/9; share_trans −0.3 pp vs base (n.s.); freezing after calibration −3.4 pp | `results/tta_online/`, `code/tcformer_share_tta_online.ipynb` |
 | 2026-12-03 | TCFormer ablation: weight sharing, GAP readout, covariance pooling (Kaggle `ablation`, 79/252 jobs) | K1 (all), ch22 (base, share_trans) | share_trans = base with 47% of the weights (K1 +0.6, ch22 +2.7 on 7 subj.); share_tcn −6.2, gap −5.3; covariance ±0.5 | `results/tcformer_ablation/`, `code/tcformer_ablation.ipynb` |
@@ -45,6 +46,21 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 ---
 
 ## Daily entries
+
+### 2026-12-04 (Fri, afternoon): quick check of the ASR preprocessing (`code/asr_validation_eegnet.ipynb`)
+
+**Work done**
+- Roshelle's Kaggle notebook `roshelleperera/fork-of-asr-based-eeg-preprocessing-using-bci-comp` writes an 8-channel artifact-reduced copy of BCI IV-2a (`asr_dataset/A0x{T,E}_ASR.mat`). Each file has 6 MI runs with `X` (offset removal -> ASR k=10, 0.1 s lookahead -> causal 50 Hz notch + 4-40 Hz) and `X_filtered_only` (same filters, no ASR), with the original trial markers, labels and expert artifact flags. Channels C3 Cz C4 FC3 FC4 CP3 CP4 Pz (not K1). Flags: A02E "ASR not recommended", A04T calibrated on task data (no resting run).
+- Wrote a quick validation notebook: **EEGNet-8,2 (PyTorch)** on three versions of the same 8 channels: `raw` (original horizon .mat), `filt` (`X_filtered_only`), `asr` (`X`). Same split (80/20 of T, split seed 42), best-val-loss epoch, test on E, 300 epochs, seeds 0-2, 81 trainings, ~25-30 min on one T4. Reports per-subject table, paired Δ (filt−raw, asr−filt, asr−raw, asr−filt without A02) with Wilcoxon, accuracy on artifact-flagged vs clean test trials, a PSD/trace sanity figure, and a one-line verdict.
+- Kaggle inputs: the ASR notebook output + `bci-iv-2a-mat-horizon` (both found anywhere under `/kaggle/input`; the zip is unpacked if only it is attached). Output: `/kaggle/working/asr_validation/`.
+- Local smoke test (A01 only, 1 seed, 150 epochs on CPU): raw 71.9 / filt 72.2 / asr 70.1 %; pipeline runs end-to-end. Not a result, just a check that the model learns on all three inputs.
+
+**Decisions / notes**
+- Chose EEGNet over ATCNet because the question is relative (same model, three inputs) and EEGNet trains in ~20 s, so 3 seeds x 9 subjects x 3 conditions fit in half an hour.
+- `asr − filt` is the effect of ASR alone; `asr − raw` is the effect of the whole pipeline.
+
+**Next**
+- [ ] Run on Kaggle (GPU T4), download `asr_validation/` to `results/asr_validation/`, add the results here.
 
 ### 2026-12-04 (Fri): hand-off script for the MI-vs-rest stage (`code/Inference_pipeline/run_mi_classifier.py`)
 
