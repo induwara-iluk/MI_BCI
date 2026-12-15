@@ -1,0 +1,76 @@
+{
+ "exp_dir": "/kaggle/working/results/channel_window",
+ "data_path": "/kaggle/input/datasets/induwarailukkumbura/bci-iv-2a-mat-horizon",
+ "montages": {
+  "K1": [
+   "C3",
+   "Cz",
+   "C4",
+   "CP3",
+   "CP1",
+   "CPz",
+   "CP2",
+   "CP4"
+  ],
+  "K1C56": [
+   "C5",
+   "C3",
+   "Cz",
+   "C4",
+   "C6",
+   "CP3",
+   "CPz",
+   "CP4"
+  ]
+ },
+ "windows": {
+  "w1.5-6.0": [
+   1.5,
+   6.0
+  ],
+  "w2.0-6.0": [
+   2.0,
+   6.0
+  ],
+  "w2.5-6.0": [
+   2.5,
+   6.0
+  ],
+  "w3.0-6.0": [
+   3.0,
+   6.0
+  ],
+  "w3.25-6.25": [
+   3.25,
+   6.25
+  ],
+  "w2.5-5.5": [
+   2.5,
+   5.5
+  ]
+ },
+ "variant": "share_trans",
+ "epochs": 500,
+ "aug": "sr+mirror",
+ "train": {
+  "lr": 0.0009,
+  "weight_decay": 0.001,
+  "betas": [
+   0.5,
+   0.999
+  ],
+  "warmup": 20,
+  "batch_size": 48
+ },
+ "sr_segments": 9,
+ "print_every": 125,
+ "tta": {
+  "n0": 10,
+  "alpha": 0.020833333333333332,
+  "late_from": 48
+ },
+ "conditions": [
+  "stored",
+  "on|cum"
+ ]
+}

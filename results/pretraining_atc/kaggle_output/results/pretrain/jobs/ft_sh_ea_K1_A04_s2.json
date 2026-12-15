@@ -1,0 +1,18 @@
+{
+ "id": "ft_sh_ea_K1_A04_s2",
+ "kind": "finetune",
+ "family": "fine-tuning",
+ "method": "FT spatial+heads | EA",
+ "montage": "K1",
+ "align": "ea",
+ "target": 4,
+ "pretrain": "pt_ea_K1_A04",
+ "ft_mode": "spatial_heads",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.001,
+ "seed": 2,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

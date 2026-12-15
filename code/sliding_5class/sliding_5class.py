@@ -199,12 +199,96 @@ def detect_events(t_end, Ps, thr, min_on, decide):
     return ev
 
 
+def hmm_posterior(P, step_s, a):
+    """Causal 2-state HMM (rest / MI) on the raw per-window P(MI) = 1 - P(rest), as in the two-step detector
+       (Inference_pipeline/mi_detector.py: mean MI duration 3 s, mean rest duration 5 s). P(MI) is first corrected
+       for the training prior (rest was 1 of 5 balanced classes, so P(MI) is biased towards 0.8) to 50 / 50."""
+    p = np.clip(1 - P[:, REST].astype(np.float64), 1e-4, 1 - 1e-4)
+    odds = p / (1 - p) * (1 - a.prior_mi) / a.prior_mi
+    v = odds / (1 + odds)
+    a_r, a_m = 1 - step_s / a.hmm_rest_dur, 1 - step_s / a.hmm_mi_dur
+    pr, pm, out = 0.5, 0.5, np.empty(len(v))
+    for i, x in enumerate(v):
+        qr = (pr * a_r + pm * (1 - a_m)) * (1 - x)
+        qm = (pr * (1 - a_r) + pm * a_m) * x
+        pr, pm = qr / (qr + qm), qm / (qr + qm)
+        out[i] = pm
+    return out
+
+
+def detect_events_hmm(t_end, P, thr, a, post=None):
+    """Two-step-style event logic on the HMM posterior: fire when it stays >= thr for --dwell s; then no event for
+       --refractory s and re-arm only after it was < thr - --rearm-delta for --rearm-hold s. The class is the argmax of
+       the mean 4-class MI probabilities over the --decide s AFTER firing (the class evidence comes later than the
+       detection). Returns [t_fire, t_decided, class, conf] per event; scoring uses t_fire, like the two-step replay."""
+    if post is None:
+        post = hmm_posterior(P, a.step, a)
+    ev, run_on, armed, below, blocked_until = [], 0, True, 0, -np.inf
+    for i in range(len(post)):
+        t = t_end[i]
+        if not armed:
+            below = below + 1 if post[i] < thr - a.rearm_delta else 0
+            if below * a.step >= a.rearm_hold - 1e-9:
+                armed, below, run_on = True, 0, 0
+            continue
+        if t < blocked_until:
+            run_on = 0
+            continue
+        run_on = run_on + 1 if post[i] >= thr else 0
+        if run_on * a.step >= a.dwell - 1e-9:
+            j = i
+            while j + 1 < len(post) and t_end[j + 1] - t <= a.decide:
+                j += 1
+            q = P[i:j + 1, :REST].mean(0)
+            ev.append([float(t), float(t_end[j]), int(np.argmax(q)), float(q.max() / q.sum())])
+            blocked_until, armed, below, run_on = t + a.refractory, False, 0, 0
+    return ev
+
+
+def detect(r, thr, a):
+    if a.decoder == "hmm":
+        if "post" not in r:
+            r["post"] = hmm_posterior(r["P"], a.step, a)
+        return detect_events_hmm(r["t_end"], r["P"], thr, a, r["post"])
+    return detect_events(r["t_end"], r["Ps"], thr, a.min_on, a.decide)
+
+
+def score_pipeline(runs_out, thr, a):
+    """Same rules as the two-step replay (Inference_pipeline/mi_pipeline.py): an event at time t (detection) in trial k
+       (trial start <= t < next trial start) is a hit if 3 <= t - start < 6 s, `cue period` if 2 <= ... < 3 s, otherwise
+       false. TPR = trials with a hit; class = first hit of the trial; FA per minute of the MI runs (all of it)."""
+    n_tr = hit_tr = cor = n_hit_ev = cor_ev = n_false = n_cue = 0
+    mins, fa_nt, min_nt = 0.0, 0, 0.0
+    for r in runs_out:
+        ev = detect(r, thr, a)
+        dur = (r["t_end"][-1] - r["t_end"][0] + a.step) / 60 if len(r["t_end"]) else 0
+        if r["kind"] != "mi":
+            fa_nt += len(ev); min_nt += dur
+            continue
+        starts = r["trial"] / FS
+        first = {}
+        for e in ev:
+            k = np.searchsorted(starts, e[0], side="right") - 1
+            trel = e[0] - starts[k] if k >= 0 else -1
+            if 3 <= trel < 6:
+                n_hit_ev += 1; cor_ev += int(e[2] == r["y"][k]); first.setdefault(k, e)
+            elif 2 <= trel < 3:
+                n_cue += 1
+            else:
+                n_false += 1
+        n_tr += len(starts); mins += dur
+        hit_tr += len(first); cor += sum(int(e[2] == r["y"][k]) for k, e in first.items())
+    return dict(thr=thr, pl_TPR=hit_tr / max(n_tr, 1), pl_acc_on_hits=cor_ev / max(n_hit_ev, 1),
+                pl_correct_end_to_end=cor / max(n_tr, 1), pl_cue_period=n_cue, pl_false=n_false,
+                pl_false_per_min=n_false / max(mins, 1e-9), pl_false_per_min_notask=fa_nt / min_nt if min_nt else np.nan)
+
+
 def score_events(runs_out, thr, a):
     """Trial hit rate / correct class / latency / false activations per minute for one threshold."""
     hit = cor = n_tr = 0
     lat, fa_task, fa_notask, min_task, min_notask = [], 0, 0, 0.0, 0.0
     for r in runs_out:
-        ev = detect_events(r["t_end"], r["Ps"], thr, a.min_on, a.decide)
+        ev = detect(r, thr, a)
         dur = (r["t_end"][-1] - r["t_end"][0]) / 60 if len(r["t_end"]) else 0
         if r["kind"] != "mi":
             fa_notask += len(ev); min_notask += dur
@@ -236,7 +320,13 @@ def run_subject(s, a):
     models = [StreamModel(p, adapt=not a.no_adapt) for p in paths]
     W, montage = models[0].W, models[0].montage
     step, adapt_every = int(round(a.step * FS)), int(round(a.adapt_every * FS))
-    runs = load_session(os.path.join(a.data, f"A0{s}E.mat"), montage)
+    if a.session == "E":
+        runs = load_session(os.path.join(a.data, f"A0{s}E.mat"), montage)
+    else:                       # held-out validation part of session T (see finetune_5class.split_val)
+        import finetune_5class as FT
+        _, runs = FT.split_val(FT.load_T_gdf(os.path.join(FT.DEF_GDF, f"A0{s}T.gdf"), montage), W, None)
+        for i, r in enumerate(runs):
+            r["idx"] = i
     mi = [r for r in runs if r["kind"] == "mi"]
     rest = [r for r in runs if r["kind"] != "mi"]
     order = {"after": mi + rest, "first": rest + mi, "none": mi}[a.rest_runs]
@@ -285,9 +375,15 @@ def run_subject(s, a):
                               truth_mi_frac=float(((lab[k] >= 0) & (lab[k] < REST)).mean())))
 
     # ---- events
-    sweep = [dict(subject=s, **score_events(out, th, a)) for th in sorted(set(THRESHOLDS + [a.thr]))]
-    ev_main = score_events(out, a.thr, a)
+    both = lambda th: {**score_events(out, th, a), **score_pipeline(out, th, a)}
+    sweep = [dict(subject=s, **both(th)) for th in sorted(set(THRESHOLDS + [a.thr]))]
+    ev_main = both(a.thr)
     row.update({f"ev_{k}": v for k, v in ev_main.items() if k != "thr"}); row["ev_thr"] = a.thr
+    row["decoder"] = a.decoder
+    import pickle
+    os.makedirs(a.out, exist_ok=True)
+    with open(os.path.join(a.out, f"stream_A0{s}.pkl"), "wb") as f:
+        pickle.dump([{k: r[k] for k in ("kind", "idx", "trial", "y", "t_end", "P")} for r in out], f)
 
     os.makedirs(a.out, exist_ok=True)
     np.savez_compressed(os.path.join(a.out, f"windows_A0{s}.npz"),
@@ -325,15 +421,20 @@ def write_record(s, a, out, row, curve, sweep, shifts):
     rec = dict(subject=s, summary=row, curve=curve, sweep=sweep, classes=CLASSES, thr=a.thr, step=a.step,
                smooth=a.smooth, shifts=shifts, runs=[])
     for r in out:
-        ev = detect_events(r["t_end"], r["Ps"], a.thr, a.min_on, a.decide)
+        ev = detect(r, a.thr, a)
         rr = dict(kind=r["kind"], idx=int(r["idx"]), t0=float(r["t_end"][0]) if len(r["t_end"]) else 0,
                   dt=a.step, P=(np.round(r["Ps"] * 100)).astype(int).tolist(),
+                  post=(np.round(r["post"] * 100)).astype(int).tolist() if "post" in r else None,
                   periods=[], events=[])
         if r["kind"] == "mi":
             cues = (r["trial"] + CUE) / FS
             rr["periods"] = [[round(float(c), 2), int(y)] for c, y in zip(cues, r["y"])]
             for e in ev:
-                k = np.flatnonzero((e[0] >= cues) & (e[0] < cues + ASSIGN / FS))
+                if a.decoder == "hmm":          # two-step replay rule: hit = 3-6 s after trial start
+                    st = r["trial"] / FS; kk = np.searchsorted(st, e[0], side="right") - 1
+                    k = [kk] if kk >= 0 and 3 <= e[0] - st[kk] < 6 else []
+                else:
+                    k = np.flatnonzero((e[0] >= cues) & (e[0] < cues + ASSIGN / FS))
                 ok = None if not len(k) else bool(e[2] == r["y"][k[0]])
                 rr["events"].append([round(e[0], 2), round(e[1], 2), e[2], round(e[3], 2), ok])
         else:
@@ -366,6 +467,16 @@ def main():
     ap.add_argument("--thr", type=float, default=0.7, help="P(MI) threshold for an event (default 0.7)")
     ap.add_argument("--min-on", type=float, default=0.4, help="P(MI) >= thr for this long before firing (s)")
     ap.add_argument("--decide", type=float, default=1.0, help="average the class over this long after firing (s)")
+    ap.add_argument("--decoder", default="threshold", choices=["threshold", "hmm"],
+                    help="threshold: smoothed P(MI) >= thr (original); hmm: two-step-style HMM + dwell / refractory")
+    ap.add_argument("--prior-mi", type=float, default=0.8, help="hmm: training prior of MI (4 of 5 classes)")
+    ap.add_argument("--hmm-mi-dur", type=float, default=3.0)
+    ap.add_argument("--hmm-rest-dur", type=float, default=5.0)
+    ap.add_argument("--dwell", type=float, default=1.2, help="hmm: posterior >= thr for this long (s)")
+    ap.add_argument("--refractory", type=float, default=5.0)
+    ap.add_argument("--rearm-delta", type=float, default=0.1)
+    ap.add_argument("--rearm-hold", type=float, default=0.2)
+    ap.add_argument("--session", default="E", choices=["E", "T"], help="T = held-out part of the training session")
     ap.add_argument("--weights", default=DEF_WEIGHTS)
     ap.add_argument("--data", default=DEF_DATA)
     ap.add_argument("--out", default=DEF_OUT)

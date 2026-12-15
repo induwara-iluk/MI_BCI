@@ -1,0 +1,8 @@
+{
+ "shifts": "0..+1 /0.25",
+ "method": "logmean",
+ "windows": 5,
+ "wait_after_event_s": 2.17,
+ "run1_mean_acc": 0.601,
+ "test_mean_acc": 0.539
+}

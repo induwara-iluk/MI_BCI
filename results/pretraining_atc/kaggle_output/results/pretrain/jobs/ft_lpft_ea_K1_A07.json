@@ -1,0 +1,18 @@
+{
+ "id": "ft_lpft_ea_K1_A07",
+ "kind": "finetune",
+ "family": "fine-tuning",
+ "method": "LP-FT | EA",
+ "montage": "K1",
+ "align": "ea",
+ "target": 7,
+ "pretrain": "pt_ea_K1_A07",
+ "ft_mode": "full",
+ "fewshot_k": null,
+ "lp_epochs": 100,
+ "lr": 0.0001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

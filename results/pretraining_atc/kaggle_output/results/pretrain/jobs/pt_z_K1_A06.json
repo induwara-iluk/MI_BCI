@@ -1,0 +1,15 @@
+{
+ "id": "pt_z_K1_A06",
+ "kind": "pretrain",
+ "family": "zero calibration",
+ "montage": "K1",
+ "align": "z",
+ "target": 6,
+ "method_tag": "z-score",
+ "epochs": 200,
+ "patience": 30,
+ "batch": 128,
+ "lr": 0.001,
+ "aug": "sr+mirror",
+ "seed": 1
+}

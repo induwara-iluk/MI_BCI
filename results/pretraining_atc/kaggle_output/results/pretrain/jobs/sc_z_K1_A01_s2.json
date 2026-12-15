@@ -1,0 +1,18 @@
+{
+ "id": "sc_z_K1_A01_s2",
+ "kind": "scratch",
+ "family": "within-subject",
+ "method": "scratch | z-score",
+ "montage": "K1",
+ "align": "z",
+ "target": 1,
+ "pretrain": null,
+ "ft_mode": "full",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.001,
+ "seed": 2,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

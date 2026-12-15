@@ -1,0 +1,313 @@
+{
+ "protocol": "tuned on E MI run 1, scored on E MI runs 2-6 and idle runs",
+ "min_overlap_s": 2.5,
+ "objective": "hits - false - 0.5*duplicates",
+ "grid": {
+  "on": [
+   0.5,
+   0.55,
+   0.6,
+   0.65,
+   0.7,
+   0.75,
+   0.8
+  ],
+  "gap": [
+   0.1,
+   0.2
+  ],
+  "dwell": [
+   0.0,
+   0.3,
+   0.6,
+   1.0
+  ],
+  "refractory": [
+   2.0,
+   3.0,
+   4.0
+  ],
+  "mode": [
+   "onset",
+   "peak"
+  ]
+ },
+ "params": {
+  "none": {
+   "global": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A01": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 0.0,
+    "refractory": 4.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A02": {
+    "on": 0.65,
+    "off": 0.55,
+    "dwell": 0.3,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A03": {
+    "on": 0.7,
+    "off": 0.6,
+    "dwell": 0.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A04": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "onset",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A05": {
+    "on": 0.75,
+    "off": 0.65,
+    "dwell": 0.0,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A06": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 1.0,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A07": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 0.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A08": {
+    "on": 0.65,
+    "off": 0.55,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A09": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 0.6,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   }
+  },
+  "calib": {
+   "global": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 0.6,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A01": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 1.0,
+    "refractory": 4.0,
+    "mode": "onset",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A02": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 0.6,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A03": {
+    "on": 0.6,
+    "off": 0.5,
+    "dwell": 0.3,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A04": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 0.6,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A05": {
+    "on": 0.6,
+    "off": 0.5,
+    "dwell": 0.0,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A06": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 4.0,
+    "mode": "onset",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A07": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 0.3,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A08": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A09": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 0.6,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   }
+  },
+  "online": {
+   "global": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A01": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A02": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A03": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A04": {
+    "on": 0.65,
+    "off": 0.55,
+    "dwell": 0.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A05": {
+    "on": 0.65,
+    "off": 0.55,
+    "dwell": 0.0,
+    "refractory": 4.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A06": {
+    "on": 0.5,
+    "off": 0.3,
+    "dwell": 0.3,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A07": {
+    "on": 0.65,
+    "off": 0.55,
+    "dwell": 0.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A08": {
+    "on": 0.55,
+    "off": 0.45,
+    "dwell": 1.0,
+    "refractory": 2.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   },
+   "A09": {
+    "on": 0.5,
+    "off": 0.4,
+    "dwell": 0.3,
+    "refractory": 3.0,
+    "mode": "peak",
+    "max_wait": 1.5,
+    "smooth": 0.0
+   }
+  }
+ }
+}

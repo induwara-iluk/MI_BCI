@@ -1,0 +1,17 @@
+method,family,n_subj,seeds,acc (%),std,Δ vs ref (pp),wins,p,Δ vs no-aug ATCNet (pp)
+FT full | EA,fine-tuning,9,1,78.24,11.66,2.85,7/9,0.1289,4.98
+LP-FT | EA,fine-tuning,9,1,77.62,11.98,2.24,6/9,0.2109,4.36
+FT freeze-temporal | EA,fine-tuning,9,1,77.16,11.02,1.77,6/9,0.1484,3.9
+scratch | EA,within-subject,9,1,75.73,11.88,0.35,6/9,0.8203,2.47
+scratch | z-score,within-subject,9,1,75.39,9.96,,,,2.12
+FT full | z-score,fine-tuning,9,1,72.26,20.18,-3.13,5/9,0.7734,-1.0
+few-shot 12/class: FT full | EA,few-shot,9,1,67.82,13.8,-7.56,0/9,0.0039,-5.44
+FT spatial+heads | EA,fine-tuning,9,1,66.98,16.94,-8.41,0/9,0.0039,-6.29
+FT spatial+heads | z-score,fine-tuning,9,1,66.67,13.55,-8.72,1/9,0.0117,-6.6
+FT heads only | EA,fine-tuning,9,1,64.62,13.14,-10.76,0/9,0.0039,-8.64
+few-shot 12/class: FT spatial+heads | EA,few-shot,9,1,64.27,13.37,-11.11,0/9,0.0039,-8.99
+zero-shot + AdaBN | EA,zero calibration,9,1,63.93,12.75,-11.46,0/9,0.0039,-9.34
+zero-shot + AdaBN | z-score,zero calibration,9,1,61.84,13.53,-13.54,0/9,0.0039,-11.42
+zero-shot | EA,zero calibration,9,1,59.99,15.78,-15.39,0/9,0.0039,-13.27
+zero-shot | z-score,zero calibration,9,1,55.56,14.89,-19.83,0/9,0.0039,-17.71
+few-shot 12/class: scratch | EA,few-shot,9,1,54.55,13.64,-20.83,0/9,0.0039,-18.71

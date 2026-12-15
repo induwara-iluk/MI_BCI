@@ -1,0 +1,18 @@
+{
+ "id": "sc_ea_K1_A08",
+ "kind": "scratch",
+ "family": "within-subject",
+ "method": "scratch | EA",
+ "montage": "K1",
+ "align": "ea",
+ "target": 8,
+ "pretrain": null,
+ "ft_mode": "full",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

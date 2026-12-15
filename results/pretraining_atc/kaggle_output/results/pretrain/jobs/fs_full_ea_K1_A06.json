@@ -1,0 +1,18 @@
+{
+ "id": "fs_full_ea_K1_A06",
+ "kind": "finetune",
+ "family": "few-shot",
+ "method": "few-shot 12/class: FT full | EA",
+ "montage": "K1",
+ "align": "ea",
+ "target": 6,
+ "pretrain": "pt_ea_K1_A06",
+ "ft_mode": "full",
+ "fewshot_k": 12,
+ "lp_epochs": null,
+ "lr": 0.0001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

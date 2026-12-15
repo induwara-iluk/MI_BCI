@@ -138,6 +138,9 @@ function timeline(){const d=D[S],r=d.runs[R],cv=document.getElementById('tl'),z=
  g.strokeStyle='#f59f00';g.setLineDash([4,3]);g.beginPath();g.moveTo(X(0),Y(d.thr));g.lineTo(X(T),Y(d.thr));g.stroke();g.setLineDash([]);
  g.strokeStyle='#1d2330';g.lineWidth=1.3;g.beginPath();
  for(let i=0;i<n;i++){const t=r.t0+i*r.dt,v=1-r.P[i][4]/100;i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v))}g.stroke();g.lineWidth=1;
+ if(r.post){g.strokeStyle='#1c7ed6';g.lineWidth=1.6;g.beginPath();
+  for(let i=0;i<n;i++){const t=r.t0+i*r.dt,v=r.post[i]/100;i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v))}g.stroke();g.lineWidth=1;
+  g.fillStyle='#1c7ed6';g.fillText('HMM posterior (blue, thresholded)',X(0)+40,y0+11)}
  g.fillStyle='#667085';g.fillText('P(MI)',X(0)+2,y0+11);
  // events
  r.events.forEach(([t,off,c,conf,ok])=>{const col=ok===true?'#2f9e44':ok===false?'#e03131':'#f59f00';

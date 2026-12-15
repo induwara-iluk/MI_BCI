@@ -1,0 +1,18 @@
+{
+ "id": "ft_full_ea_ch22_A09",
+ "kind": "finetune",
+ "family": "fine-tuning",
+ "method": "FT full | EA (ch22)",
+ "montage": "ch22",
+ "align": "ea",
+ "target": 9,
+ "pretrain": "pt_ea_ch22_A09",
+ "ft_mode": "full",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.0001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

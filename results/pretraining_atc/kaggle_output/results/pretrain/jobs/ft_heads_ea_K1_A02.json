@@ -1,0 +1,18 @@
+{
+ "id": "ft_heads_ea_K1_A02",
+ "kind": "finetune",
+ "family": "fine-tuning",
+ "method": "FT heads only | EA",
+ "montage": "K1",
+ "align": "ea",
+ "target": 2,
+ "pretrain": "pt_ea_K1_A02",
+ "ft_mode": "heads",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

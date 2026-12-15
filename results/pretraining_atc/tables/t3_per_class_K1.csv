@@ -1,0 +1,11 @@
+method,acc_left,acc_right,acc_foot,acc_tongue
+scratch | z-score,79.0,79.0,73.1,70.4
+scratch | EA,75.8,76.5,75.8,74.8
+FT full | EA,79.9,79.3,74.7,79.0
+FT freeze-temporal | EA,81.0,79.6,71.0,77.0
+FT full | z-score,67.0,71.9,84.0,66.2
+FT spatial+heads | EA,60.5,62.7,66.4,78.4
+zero-shot | EA,63.0,58.3,59.6,59.1
+zero-shot + AdaBN | EA,69.3,64.8,59.7,61.9
+few-shot 12/class: scratch | EA,63.6,63.6,43.1,48.0
+few-shot 12/class: FT full | EA,67.0,71.5,57.6,75.3
