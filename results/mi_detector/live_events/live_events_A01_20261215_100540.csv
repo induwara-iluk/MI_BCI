@@ -1,0 +1,2 @@
+mode,t_fire,t_start,t_end,p,run,run_name,kind,mr,trial,overlap,correct,dup,cls,latency,samples,eid,pred,pred_conf,pred_shift,pred_ok,clf_ms
+online,22.2,17.3,21.3,0.585,0,Eyes open,eog,-1,-1,0.0,False,False,-1,,"[4325, 5325]",0,0,0.975,-0.75,,149.3

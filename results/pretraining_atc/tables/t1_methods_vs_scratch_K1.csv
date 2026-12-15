@@ -1,0 +1,17 @@
+method,family,acc (%),sd,labelled target trials,Δ vs scratch | EA (pp),wins,Wilcoxon p,worst class (%)
+FT full | EA,fine-tuning,78.24,11.66,288,2.51,6/9,0.098,61.9
+LP-FT | EA,fine-tuning,77.62,11.98,288,1.89,6/9,0.068,61.4
+FT freeze-temporal | EA,fine-tuning,77.16,11.02,288,1.43,6/9,0.051,59.3
+scratch | EA,within-subject,75.73,11.88,288,0.0,,,61.1
+scratch | z-score,within-subject,75.39,9.96,288,-0.35,3/9,0.82,56.5
+FT full | z-score,fine-tuning,72.26,20.18,288,-3.47,5/9,0.91,58.8
+few-shot 12/class: FT full | EA,few-shot,67.82,13.8,48,-7.91,0/9,0.004,49.2
+FT spatial+heads | EA,fine-tuning,66.98,16.94,288,-8.76,0/9,0.004,49.7
+FT spatial+heads | z-score,fine-tuning,66.67,13.55,288,-9.07,1/9,0.008,48.3
+FT heads only | EA,fine-tuning,64.62,13.14,288,-11.11,0/9,0.004,45.1
+few-shot 12/class: FT spatial+heads | EA,few-shot,64.27,13.37,48,-11.46,0/9,0.004,46.0
+zero-shot + AdaBN | EA,zero calibration,63.93,12.75,0,-11.81,0/9,0.004,51.9
+zero-shot + AdaBN | z-score,zero calibration,61.84,13.53,0,-13.89,0/9,0.004,50.8
+zero-shot | EA,zero calibration,59.99,15.78,0,-15.74,0/9,0.004,46.0
+zero-shot | z-score,zero calibration,55.56,14.89,0,-20.18,0/9,0.004,29.5
+few-shot 12/class: scratch | EA,few-shot,54.55,13.64,48,-21.18,0/9,0.004,29.3

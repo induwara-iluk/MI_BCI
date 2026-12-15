@@ -1,0 +1,18 @@
+{
+ "id": "ft_sh_z_K1_A08",
+ "kind": "finetune",
+ "family": "fine-tuning",
+ "method": "FT spatial+heads | z-score",
+ "montage": "K1",
+ "align": "z",
+ "target": 8,
+ "pretrain": "pt_z_K1_A08",
+ "ft_mode": "spatial_heads",
+ "fewshot_k": null,
+ "lp_epochs": null,
+ "lr": 0.001,
+ "seed": 1,
+ "epochs": 500,
+ "batch": 64,
+ "aug": "sr+mirror"
+}

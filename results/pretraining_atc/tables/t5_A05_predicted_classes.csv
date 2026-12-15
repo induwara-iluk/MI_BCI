@@ -1,0 +1,17 @@
+job,acc,pred_left,pred_right,pred_foot,pred_tongue
+fs_full_ea_K1_A05,46.9,44,64,19,161
+fs_sc_ea_K1_A05,47.2,89,118,46,35
+fs_sh_ea_K1_A05,58.0,96,81,34,77
+ft_ft_ea_K1_A05,61.8,77,57,17,137
+ft_full_ea_K1_A05,56.2,59,45,13,171
+ft_full_z_K1_A05,25.0,0,0,288,0
+ft_heads_ea_K1_A05,55.6,99,27,38,124
+ft_lpft_ea_K1_A05,56.6,74,42,13,159
+ft_sh_ea_K1_A05,31.6,0,0,21,267
+ft_sh_z_K1_A05,48.3,6,27,154,101
+pt_ea_K1_A05_adabn,56.9,83,52,59,94
+pt_ea_K1_A05_zeroshot,52.8,144,68,37,39
+pt_z_K1_A05_adabn,47.2,36,65,87,100
+pt_z_K1_A05_zeroshot,43.8,29,208,51,0
+sc_ea_K1_A05,59.0,53,69,33,133
+sc_z_K1_A05,65.3,74,85,41,88

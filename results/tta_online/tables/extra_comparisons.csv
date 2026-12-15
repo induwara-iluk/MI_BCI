@@ -1,0 +1,13 @@
+model,comparison,delta,wins,p
+share_trans,ea on|cum vs z stored (total online gain),7.69,9/9,0.0039
+share_trans,EA training alone (ea stored vs z stored),2.53,7/9,0.2031
+share_trans,online EA on top of online BN,0.9,7/9,0.0391
+share_trans,"EA training, both with online cum",3.88,8/9,0.0117
+share_trans,keep updating vs freeze after 48,3.44,6/9,0.0357
+share_trans,include current trial vs strictly past,0.37,4/9,0.499
+base,ea on|cum vs z stored (total online gain),7.34,9/9,0.0039
+base,EA training alone (ea stored vs z stored),2.93,8/9,0.0977
+base,online EA on top of online BN,0.18,6/9,0.3615
+base,"EA training, both with online cum",4.12,8/9,0.0195
+base,keep updating vs freeze after 48,3.57,7/9,0.0742
+base,include current trial vs strictly past,0.27,4/9,0.3441

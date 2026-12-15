@@ -1,0 +1,15 @@
+{
+ "id": "pt_ea_ch22_A06",
+ "kind": "pretrain",
+ "family": "zero calibration",
+ "montage": "ch22",
+ "align": "ea",
+ "target": 6,
+ "method_tag": "EA (ch22)",
+ "epochs": 200,
+ "patience": 30,
+ "batch": 128,
+ "lr": 0.001,
+ "aug": "sr+mirror",
+ "seed": 1
+}

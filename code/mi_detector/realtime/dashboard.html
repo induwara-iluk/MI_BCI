@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MI Detector Live</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --ink:#1b1f24; --muted:#5f6b7a; --line:#dde1e6; --grid:#eceff2;
+  --none:#8a94a3; --calib:#2f6fdb; --online:#d6453d; --target:#1b1f24;
+  --fix:rgba(120,130,145,.10); --cue:rgba(230,160,20,.28); --mi:rgba(214,69,61,.13); --idle:rgba(47,111,219,.08);
+  --on:#1f9d55; --off:#c3c9d1; --screen:#101214; --screenInk:#f2f2f2;
+  --c0:#7b4fd6; --c1:#0f9aa8; --c2:#d9822b; --c3:#c2408f;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f1215; --panel:#171b20; --ink:#e7eaee; --muted:#97a2b0; --line:#2a3038; --grid:#20262d;
+  --none:#8d97a6; --calib:#5b93f0; --online:#f0685f; --target:#e7eaee;
+  --fix:rgba(160,170,185,.08); --cue:rgba(240,175,40,.22); --mi:rgba(240,104,95,.14); --idle:rgba(91,147,240,.08);
+  --on:#3ccf7a; --off:#3a424c; --screen:#050607;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1215; --panel:#171b20; --ink:#e7eaee; --muted:#97a2b0; --line:#2a3038; --grid:#20262d;
+  --none:#8d97a6; --calib:#5b93f0; --online:#f0685f; --target:#e7eaee;
+  --fix:rgba(160,170,185,.08); --cue:rgba(240,175,40,.22); --mi:rgba(240,104,95,.14); --idle:rgba(91,147,240,.08);
+  --on:#3ccf7a; --off:#3a424c; --screen:#050607;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2}
+header h1{font-size:16px;margin:0 8px 0 0;font-weight:650}
+.ctl{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+button,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer}
+button.sel{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+input[type=range]{width:90px}
+.conn{margin-left:auto;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--off);margin-right:5px;vertical-align:middle}
+main{padding:14px 16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+.wide{grid-column:1/-1}
+.phase{font-size:24px;font-weight:650;margin:2px 0}
+.sub{color:var(--muted);font-size:13px}
+.gt{display:flex;gap:14px;align-items:center}
+.screen{width:120px;height:120px;flex:none;background:var(--screen);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.bar{position:relative;height:18px;background:var(--grid);border-radius:4px;margin-top:10px;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0}
+.bar b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+.big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.lamp{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-weight:700;letter-spacing:.04em;background:var(--off);color:var(--panel);transition:background .15s}
+.lamp.on{background:var(--on)}
+.mrow{display:grid;grid-template-columns:58px 1fr 48px;gap:8px;align-items:center;margin-top:7px;font-size:13px}
+.mbar{height:10px;background:var(--grid);border-radius:5px;position:relative;overflow:hidden}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.mbar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.6}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+canvas{width:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend span::before{content:"";display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:2px;background:var(--sw)}
+.legend span.line::before{height:3px;vertical-align:3px}
+.legend span.dash::before{height:0;border-top:2px dashed var(--sw);background:none;vertical-align:3px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+.span2{grid-column:span 2}
+.lamp.rise{background:var(--cue);color:var(--ink)} .lamp.peak{background:var(--on)} .lamp.refr{background:var(--grid);color:var(--muted)}
+.lamp.event{background:var(--on);box-shadow:0 0 0 4px color-mix(in srgb,var(--on) 35%,transparent)}
+.lamp.event.bad{background:var(--online);box-shadow:0 0 0 4px color-mix(in srgb,var(--online) 35%,transparent)}
+.ok{color:var(--on);font-weight:650} .bad{color:var(--online);font-weight:650} .dup{color:var(--muted)}
+.form{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.form input[type=number]{width:80px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+h3{font-size:12px;color:var(--muted);font-weight:600;margin:10px 0 2px}
+#evlog{font-size:12px} #evlog td,#evlog th{white-space:nowrap;padding-left:6px;padding-right:6px}
+@media (max-width:900px){ .span2{grid-column:auto} }
+@media (max-width:900px){ main{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <h1>MI detector · live replay</h1>
+  <div class="ctl">Subject <select id="subj"></select></div>
+  <div class="ctl"><button id="pause">Pause</button><button id="skip">Next run</button><button id="restartMi">Restart at MI runs</button></div>
+  <div class="ctl">Speed <span id="speeds"></span></div>
+  <div class="ctl">Detector <select id="mode"><option value="online">online</option><option value="calib">calib</option><option value="none">none</option></select></div>
+  <div class="ctl">Window <select id="span"><option>15</option><option selected>30</option><option>60</option></select> s</div>
+  <div class="conn"><span class="dot" id="dot"></span><span id="conn">connecting…</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Dataset: what the subject is doing</h2>
+    <div class="gt">
+      <div class="screen"><svg id="stim" width="100" height="100" viewBox="-50 -50 100 100"></svg></div>
+      <div style="min-width:0">
+        <div class="phase" id="phase">–</div>
+        <div class="sub" id="phaseSub">–</div>
+        <div class="sub" id="runName">–</div>
+      </div>
+    </div>
+    <div class="bar" id="tbar"><i style="left:0;width:25%;background:var(--fix)"></i><i style="left:25%;width:6.25%;background:var(--cue)"></i><i style="left:31.25%;width:43.75%;background:var(--mi)"></i><b id="tcur" style="left:0"></b></div>
+    <div class="ticks"><span>0 s fixation</span><span>2 cue</span><span>6 end of imagery</span><span>8</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Detector: MI vs rest</h2>
+    <div style="display:flex;align-items:center;gap:16px">
+      <div><div class="big" id="pbig">–</div><div class="sub">P(MI), <span id="pmode">online</span></div></div>
+      <div class="lamp" id="lamp">REST</div>
+    </div>
+    <div class="sub" id="ruleState" style="margin-top:6px">–</div>
+    <div id="mrows"></div>
+    <div class="note">Each value is for the 4 s window ending now. <span id="lat"></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Running score <label style="text-transform:none;letter-spacing:0;font-weight:400;float:right"><input type="checkbox" id="fromRun2" checked> from MI run 2</label></h2>
+    <h3>Rule events (what goes to the 4-class classifier)</h3>
+    <table style="font-size:12px">
+      <thead><tr><th>detector</th><th title="trials with a correct event (segment ≥ 2.5 s inside the imagery 2–6 s)">trials caught</th><th title="events whose segment is not mostly imagery, per minute of MI runs">false / min</th><th title="events during the idle (EOG) runs, per minute">idle / min</th><th title="correct events / all events in MI runs">precision</th><th title="event time minus cue time, median">latency</th><th title="4-class ATCNet right on the caught trials">4-cls</th><th title="trials caught AND given the right class / finished trials">end-to-end</th></tr></thead>
+      <tbody id="rstats"></tbody>
+    </table>
+    <h3>Detector windows (P ≥ 0.5)</h3>
+    <table>
+      <thead><tr><th>detector</th><th title="balanced accuracy of all 4 s windows, MI if ≥ 50 % of the window is imagery">window bacc</th><th>MI recall</th><th>rest recall</th><th title="share of time P ≥ 0.5 during the idle (EOG) runs">idle above</th></tr></thead>
+      <tbody id="stats"></tbody>
+    </table>
+    <div class="note" id="statsNote">–</div>
+  </section>
+
+  <section class="card span2">
+    <h2>MI events → 4-class classifier <span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:8px" id="clfState"></span><span class="sub" style="text-transform:none;letter-spacing:0;font-weight:400;float:right" id="evCount"></span></h2>
+    <div style="overflow-x:auto"><table id="evlog">
+      <thead><tr><th>fired</th><th>segment</th><th>P</th><th>run · trial</th><th>true task</th><th title="seconds of the 4 s segment inside the imagery period">imagery</th><th title="from the cue">latency</th><th title="is the segment mostly imagery?">MI?</th><th title="4-class ATCNet on the segment (most confident of the candidate windows)">4-class says</th></tr></thead>
+      <tbody id="evrows"><tr><td colspan="9" class="sub">no events yet</td></tr></tbody>
+    </table></div>
+    <div class="note">An event is <span class="ok">correct</span> when ≥ 2.5 s of its 4 s segment fall inside the dataset imagery period (2–6 s after trial start). Each segment then goes to the subject's 4-class ATCNet: it scores 4 s windows starting up to 1.5 s before or after the segment start (only EEG already recorded) and keeps the most confident one. <span class="ok">✓</span>/<span class="bad">✗</span> compares its answer with the true task. Events are also written to <code>results/mi_detector/live_events/</code>.</div>
+  </section>
+
+  <section class="card">
+    <h2>Rule settings (all detectors)</h2>
+    <div class="form">
+      <label for="r_on">on threshold</label><input id="r_on" type="number" min="0" max="1" step="0.05">
+      <label for="r_off">off threshold</label><input id="r_off" type="number" min="0" max="1" step="0.05">
+      <label for="r_dwell">dwell (s)</label><input id="r_dwell" type="number" min="0" max="3" step="0.1">
+      <label for="r_refractory">refractory (s)</label><input id="r_refractory" type="number" min="0" max="10" step="0.5">
+      <label for="r_mode">segment</label><select id="r_mode"><option value="peak">peak (best window, ≤ 1.5 s later)</option><option value="onset">onset (fire at end of dwell)</option></select>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button id="r_apply">Apply</button><button id="r_reset">Back to tuned</button></div>
+    <div class="note" id="ruleSrc">–</div>
+    <div class="note">P must stay ≥ <b>on</b> for <b>dwell</b> s. In <b>peak</b> mode the rule then keeps following P until it drops below <b>off</b> (at most 1.5 s) and sends the 4 s window with the highest P. Then it waits <b>refractory</b> s, and for P &lt; <b>off</b>, before it can fire again.</div>
+  </section>
+
+  <section class="card wide">
+    <h2>Live timeline <span id="clock" style="float:right;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)"></span></h2>
+    <canvas id="chart" height="440"></canvas>
+    <div class="legend">
+      <span style="--sw:var(--fix)">fixation</span><span style="--sw:var(--cue)">cue arrow</span><span style="--sw:var(--mi)">imagery (2–6 s)</span><span style="--sw:var(--idle)">idle run</span>
+      <span class="line" style="--sw:var(--online)">online</span><span class="line" style="--sw:var(--calib)">calib</span><span class="line" style="--sw:var(--none)">none</span>
+      <span class="dash" style="--sw:var(--target)">target: MI share of the window</span>
+      <span style="--sw:var(--on)">segment sent (correct)</span><span style="--sw:var(--online)">segment sent (false)</span>
+      <span>EEG: C3 · Cz · C4, 4–40 Hz</span>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>Whole session</h2>
+    <canvas id="overview" height="118"></canvas>
+    <div class="legend">
+      <span style="--sw:var(--c0)">left hand</span><span style="--sw:var(--c1)">right hand</span><span style="--sw:var(--c2)">feet</span><span style="--sw:var(--c3)">tongue</span>
+      <span>bottom strip: P(MI) of the selected detector (dark = high) · ticks below: rule events (green correct, red false)</span>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let MODES = ['none', 'calib', 'online'];
+const CLS = ['Left hand', 'Right hand', 'Feet', 'Tongue'];
+const LET = ['L', 'R', 'F', 'T'];
+let meta = null, now = 0, eeg = [], decs = [], events = [], last = null, paused = false, speed = 1, ended = false;
+let ruleState = {}, tuned = null, flash = null, clf = {status: 'off', note: ''};
+const byEid = new Map();
+let mode = 'online', span = 30, lastMs = null, maxMs = null, msHist = [];
+
+// ---------------------------------------------------------------- controls
+for (let s = 1; s <= 9; s++) $('subj').insertAdjacentHTML('beforeend', `<option value="${s}">A0${s}</option>`);
+[0.5, 1, 2, 5, 10].forEach(v => $('speeds').insertAdjacentHTML('beforeend', `<button data-v="${v}">${v}×</button>`));
+const post = (cmd, value) => fetch('/control', {method: 'POST', body: JSON.stringify({cmd, value})});
+$('subj').onchange = e => post('subject', +e.target.value);
+$('pause').onclick = () => post(paused ? 'resume' : 'pause');
+$('skip').onclick = () => post('skip_run');
+$('restartMi').onclick = () => post('restart_mi');
+$('speeds').onclick = e => { if (e.target.dataset.v) post('speed', +e.target.dataset.v); };
+$('mode').onchange = e => { mode = e.target.value; $('pmode').textContent = mode; fillRule(); drawAll(); updateEvLog(); };
+$('span').onchange = e => { span = +e.target.value; drawAll(); };
+$('fromRun2').onchange = () => updateStats();
+const RK = ['on', 'off', 'dwell', 'refractory', 'mode'];
+const rule = () => (meta && meta.rule && meta.rule[mode]) || {on: .6, off: .45};
+function fillRule() {
+  if (!meta) return;
+  const r = rule(); RK.forEach(k => $('r_' + k).value = r[k]);
+  $('ruleSrc').textContent = 'Current settings: ' + meta.rule_src + '.';
+}
+$('r_apply').onclick = () => post('rule', Object.fromEntries(RK.map(k => [k, k === 'mode' ? $('r_mode').value : +$('r_' + k).value])));
+$('r_reset').onclick = () => { if (tuned) post('rule', tuned[mode]); };
+function showState() {
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  [...$('speeds').children].forEach(b => b.classList.toggle('sel', +b.dataset.v === speed));
+}
+function buildModes() {
+  $('mrows').innerHTML = MODES.slice().reverse().map(m =>
+    `<div class="mrow"><span>${m}</span><div class="mbar"><i id="mb_${m}" style="background:var(--${m})"></i><b class="thrmark"></b></div><span class="num" id="mv_${m}">–</span></div>`).join('');
+  $('mode').innerHTML = MODES.slice().reverse().map(m => `<option value="${m}">${m}</option>`).join('');
+  if (!MODES.includes(mode)) mode = MODES[MODES.length - 1];
+  $('mode').value = mode; $('pmode').textContent = mode;
+}
+buildModes();
+
+// ---------------------------------------------------------------- stream
+function connect() {
+  const es = new EventSource('/events');
+  es.onopen = () => { $('dot').style.background = css('--on'); $('conn').textContent = 'live'; };
+  es.onerror = () => { $('dot').style.background = css('--off'); $('conn').textContent = 'reconnecting…'; };
+  es.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === 'hello') {
+      meta = m; eeg = []; decs = []; now = 0; last = null; ended = false; speed = m.speed;
+      MODES = m.modes; buildModes(); events = []; flash = null; byEid.clear(); clf = m.clf || clf; showClf();
+      if (!tuned && m.rule_src.startsWith('tuned')) tuned = JSON.parse(JSON.stringify(m.rule));
+      fillRule(); updateEvLog();
+      $('subj').value = +m.subject.slice(2); showState();
+    } else if (m.type === 'tick') {
+      const n = m.eeg[0].length;
+      for (let i = 0; i < n; i++) eeg.push([m.t - (n - 1 - i) * m.eeg_dt, m.eeg[0][i], m.eeg[1][i], m.eeg[2][i]]);
+      for (const d of m.dec) decs.push(d);
+      ruleState = m.rule_state || {};
+      if (m.events && m.events.length) {
+        for (const e of m.events) { events.push(e); byEid.set(e.eid, e); if (e.mode === mode) flash = {e, until: performance.now() + 2500}; }
+        updateEvLog();
+      }
+      now = m.t; last = m; msHist.push(m.ms); if (msHist.length > 50) msHist.shift();
+      lastMs = (msHist.reduce((a, b) => a + b, 0) / msHist.length).toFixed(1); maxMs = Math.max(...msHist).toFixed(0);
+      const cut = now - 65; let k = 0; while (k < eeg.length && eeg[k][0] < cut) k++; if (k) eeg.splice(0, k);
+      scheduleDraw();
+    } else if (m.type === 'cls') {
+      const e = byEid.get(m.eid);
+      if (e) { e.pred = m.pred; e.pred_conf = m.conf; e.probs = m.probs; e.pred_shift = m.shift; updateEvLog(); updateRuleStats(); scheduleDraw(); }
+    } else if (m.type === 'clf') { clf = m; showClf();
+    } else if (m.type === 'rule') { meta.rule = m.rule; meta.rule_src = m.rule_src; fillRule(); drawAll();
+    } else if (m.type === 'state') { paused = m.paused; speed = m.speed; showState(); }
+    else if (m.type === 'end') { ended = true; $('conn').textContent = 'session finished'; }
+  };
+}
+let pending = false;
+function scheduleDraw() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; drawAll(); }); } }
+let statT = 0;
+function drawAll() {
+  if (!meta) return;
+  drawPanels(); drawChart(); drawOverview();
+  if (performance.now() - statT > 700) { statT = performance.now(); updateStats(); }
+}
+
+// ---------------------------------------------------------------- panels
+function stim(ph) {
+  const s = $('stim'), ink = css('--screenInk');
+  let g = '';
+  const cross = `<line x1="-26" y1="0" x2="26" y2="0" stroke="${ink}" stroke-width="5"/><line x1="0" y1="-26" x2="0" y2="26" stroke="${ink}" stroke-width="5"/>`;
+  if (ph.kind === 'fix' || ph.kind === 'mi') g = cross;
+  if (ph.kind === 'mi' && ph.arrow) {
+    const rot = [180, 0, 90, -90][ph.cls];
+    g += `<g transform="rotate(${rot})"><path d="M-30,-7 L14,-7 L14,-20 L38,0 L14,20 L14,7 L-30,7 Z" fill="${css('--c' + ph.cls)}"/></g>`;
+  }
+  if (ph.kind === 'idle') g = `<text x="0" y="6" fill="${ink}" font-size="13" text-anchor="middle">${ph.name.toLowerCase()}</text>`;
+  s.innerHTML = g;
+}
+function drawPanels() {
+  if (!last) return;
+  const ph = last.phase, run = meta.runs[last.run];
+  $('phase').textContent = ph.name;
+  $('phase').style.color = ph.kind === 'mi' ? css('--c' + ph.cls) : '';
+  $('phaseSub').textContent = ph.trial !== undefined
+    ? `Trial ${ph.trial + 1}/${ph.n_trials} · ${ph.trel.toFixed(1)} s into the trial${ph.art ? ' · marked artifact' : ''}`
+    : (ph.kind === 'idle' ? 'Idle recording, no task (should read REST)' : 'Before the first trial');
+  $('runName').textContent = `${run.name} · ${fmt(last.t_run)} / ${fmt(run.dur)} of this run`;
+  $('tcur').style.left = (ph.trel !== undefined ? Math.min(100, ph.trel / 8 * 100) : 0) + '%';
+  stim(ph);
+  const d = decs[decs.length - 1];
+  if (d) {
+    const p = d.p[mode];
+    $('pbig').textContent = p.toFixed(2);
+    const st = ruleState[mode] || 'armed', lamp = $('lamp'), r = rule();
+    lamp.className = 'lamp';
+    // 1.8 s of wall time; the stream-time check stops old events (history replayed on reconnect) from flashing
+    if (flash && performance.now() < flash.until && now - flash.e.t_fire < 1.8 * speed + 0.3) {
+      lamp.classList.add('event'); if (!flash.e.correct) lamp.classList.add('bad');
+      const pr = flash.e.pred != null ? CLS[flash.e.pred] : '…';
+      lamp.textContent = 'MI → ' + pr + (flash.e.correct ? (flash.e.pred != null ? (flash.e.pred === flash.e.cls ? ' ✓' : ' ✗ (' + CLS[flash.e.cls] + ')') : '') : ' · false event');
+    } else if (st === 'dwell') { lamp.classList.add('rise'); lamp.textContent = 'RISING'; }
+    else if (st === 'peak') { lamp.classList.add('peak'); lamp.textContent = 'MI · FINDING PEAK'; }
+    else if (st === 'refractory') { lamp.classList.add('refr'); lamp.textContent = 'REFRACTORY'; }
+    else lamp.textContent = 'REST';
+    const desc = {armed: `waiting for P ≥ ${r.on}`, dwell: `P ≥ ${r.on}, holding for ${r.dwell} s`,
+                  peak: `following P for the best 4 s window (until P < ${r.off})`,
+                  refractory: `pause ${r.refractory} s, then needs P < ${r.off}`};
+    $('ruleState').textContent = `Rule (${mode}): ${desc[st] || st}`;
+    for (const m of MODES) { $('mb_' + m).style.width = (d.p[m] * 100) + '%'; $('mv_' + m).textContent = d.p[m].toFixed(2); }
+  }
+  document.querySelectorAll('.thrmark').forEach(b => b.style.left = (rule().on * 100) + '%');
+  $('lat').textContent = lastMs != null ? `Compute per ${(0.1 * Math.max(1, speed)).toFixed(1)} s block: ${lastMs} ms mean, ${maxMs} ms max of the last 50 (${MODES.length} detector${MODES.length > 1 ? 's' : ''} × 3 seeds, in parallel).` : '';
+  $('clock').textContent = `${meta.subject}E · session ${fmt(now)}${paused ? ' · paused' : ''}${speed !== 1 ? ' · ' + speed + '×' : ''}`;
+}
+const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------- live chart
+function sizeCanvas(c) {
+  if (!c.dataset.h) c.dataset.h = c.getAttribute('height');           // logical height, fixed
+  const r = devicePixelRatio || 1, w = c.clientWidth, h = +c.dataset.h;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) {
+    c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.height = h + 'px';
+  }
+  const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); return [x, w, h];
+}
+function shadeTruth(x, X, t0, t1, top, bot, letters) {
+  for (const r of meta.runs) if (r.kind === 'eog' && r.t0 < t1 && r.t0 + r.dur > t0) {
+    x.fillStyle = css('--idle'); const a = X(Math.max(r.t0, t0)), b = X(Math.min(r.t0 + r.dur, t1)); x.fillRect(a, top, b - a, bot - top);
+    if (letters) { x.fillStyle = css('--muted'); x.font = '12px system-ui'; x.fillText(r.name + ' (idle)', a + 6, top + 14); }
+  }
+  for (const tr of meta.trials) {
+    const o = tr.on; if (o + 8 < t0 || o > t1) continue;
+    const band = (a, b, col) => { const xa = X(Math.max(a, t0)), xb = X(Math.min(b, t1)); if (xb > xa) { x.fillStyle = col; x.fillRect(xa, top, xb - xa, bot - top); } };
+    band(o, o + meta.cue_sec, css('--fix'));
+    band(o + meta.cue_sec, o + meta.mi_end, css('--mi'));
+    band(o + meta.cue_sec, o + meta.cue_sec + meta.cue_shown, css('--cue'));
+    if (letters && o + 4 > t0 && o + 4 < t1) {
+      x.fillStyle = css('--c' + tr.cls); x.font = '600 12px system-ui'; x.textAlign = 'center';
+      x.fillText(CLS[tr.cls] + (tr.art ? ' *' : ''), X(o + 4), top + 14); x.textAlign = 'left';
+    }
+  }
+}
+function drawChart() {
+  const [x, W, H] = sizeCanvas($('chart'));
+  x.clearRect(0, 0, W, H);
+  const L = 44, R = 10, t1 = Math.max(now, span), t0 = t1 - span, X = t => L + (t - t0) / span * (W - L - R);
+  const eTop = 20, eBot = 230, pTop = 250, pBot = H - 22;
+  shadeTruth(x, X, t0, t1, 0, pBot, true);
+  // grid + time axis
+  x.strokeStyle = css('--grid'); x.fillStyle = css('--muted'); x.font = '11px system-ui'; x.lineWidth = 1;
+  for (let t = Math.ceil(t0 / 5) * 5; t <= t1; t += 5) { const xx = X(t); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, pBot); x.stroke(); x.fillText(fmt(t), xx - 12, H - 6); }
+  // EEG lanes
+  const lanes = 3, lh = (eBot - eTop) / lanes, scale = lh / 2 / 25;   // ±25 uV fills half a lane
+  for (let c = 0; c < lanes; c++) {
+    const mid = eTop + lh * (c + .5);
+    x.fillStyle = css('--muted'); x.fillText(meta.display_ch[c], 6, mid + 4);
+    x.strokeStyle = css('--ink'); x.globalAlpha = .75; x.lineWidth = 1; x.beginPath();
+    let started = false;
+    for (const s of eeg) { if (s[0] < t0) continue; const xx = X(s[0]), yy = mid - Math.max(-lh / 2, Math.min(lh / 2, s[c + 1] * scale)); if (!started) { x.moveTo(xx, yy); started = true; } else x.lineTo(xx, yy); }
+    x.stroke(); x.globalAlpha = 1;
+  }
+  // P(MI) panel
+  const Y = p => pBot - p * (pBot - pTop);
+  x.strokeStyle = css('--line'); x.strokeRect(L, pTop, W - L - R, pBot - pTop);
+  x.fillStyle = css('--muted'); [0, .5, 1].forEach(v => x.fillText(v.toFixed(1), 18, Y(v) + 4));
+  x.fillText('P(MI)', 6, pTop - 6);
+  const vis = []; for (let i = decs.length - 1; i >= 0 && decs[i].t >= t0 - 1; i--) vis.push(decs[i]); vis.reverse();
+  // detection bar of the selected mode
+  x.fillStyle = css('--on'); x.globalAlpha = .55;
+  const ron = rule().on, roff = rule().off;
+  for (let i = 0; i < vis.length; i++) if (vis[i].p[mode] >= ron) { const a = X(vis[i].t - meta.step_sec), b = X(vis[i].t); x.fillRect(a, pTop - 9, b - a + .5, 6); }
+  x.globalAlpha = 1;
+  x.setLineDash([4, 4]); x.strokeStyle = css('--on'); x.beginPath(); x.moveTo(L, Y(ron)); x.lineTo(W - R, Y(ron)); x.stroke();
+  x.setLineDash([1, 3]); x.beginPath(); x.moveTo(L, Y(roff)); x.lineTo(W - R, Y(roff)); x.stroke(); x.setLineDash([]);
+  x.fillStyle = css('--on'); x.fillText('on ' + ron, W - R - 44, Y(ron) - 3); x.fillText('off ' + roff, W - R - 44, Y(roff) + 11);
+  // segments the rule sent: outline over the EEG + marker at the moment it fired
+  for (const e of events) {
+    if (e.mode !== mode || e.t_end < t0 || e.t_start > t1) continue;
+    const col = e.correct ? css('--on') : css('--online'), a = X(Math.max(e.t_start, t0)), b = X(Math.min(e.t_end, t1));
+    x.strokeStyle = col; x.lineWidth = 2; x.setLineDash(e.dup ? [4, 3] : []); x.strokeRect(a, eTop - 6, b - a, eBot - eTop + 8); x.setLineDash([]);
+    x.fillStyle = col; x.globalAlpha = .12; x.fillRect(a, eTop - 6, b - a, eBot - eTop + 8); x.globalAlpha = 1;
+    const f = X(e.t_fire); if (e.t_fire >= t0) { x.beginPath(); x.moveTo(f, pTop - 12); x.lineTo(f, pBot); x.stroke(); }
+    x.font = '600 11px system-ui'; x.fillText((e.correct ? '✓ ' + CLS[e.cls] : '✗ false') + (e.dup ? ' (dup)' : '') + (e.pred != null ? '  → 4-class: ' + CLS[e.pred] : ''), a + 4, eBot - 2);
+    x.font = '11px system-ui';
+  }
+  x.setLineDash([5, 4]); x.strokeStyle = css('--target'); x.lineWidth = 1.2; x.beginPath();
+  let pen = false; for (const d of vis) { if (d.kn < .5) { pen = false; continue; } const xx = X(d.t), yy = Y(d.y); pen ? x.lineTo(xx, yy) : x.moveTo(xx, yy); pen = true; }
+  x.stroke(); x.setLineDash([]);
+  for (const m of MODES) {
+    x.strokeStyle = css('--' + m); x.lineWidth = m === mode ? 2.4 : 1.2; x.globalAlpha = m === mode ? 1 : .7; x.beginPath();
+    vis.forEach((d, i) => { const xx = X(d.t), yy = Y(d.p[m]); i ? x.lineTo(xx, yy) : x.moveTo(xx, yy); });
+    x.stroke(); x.globalAlpha = 1;
+  }
+  x.strokeStyle = css('--ink'); x.lineWidth = 1.5; x.beginPath(); x.moveTo(X(now), 0); x.lineTo(X(now), pBot); x.stroke();
+  x.fillStyle = css('--muted'); x.fillText('P ≥ on', L + 4, pTop - 12);
+}
+
+// ---------------------------------------------------------------- session overview
+function drawOverview() {
+  const [x, W, H] = sizeCanvas($('overview'));
+  x.clearRect(0, 0, W, H);
+  const r = meta.runs[meta.runs.length - 1], T = r.t0 + r.dur, L = 6, R = 6, X = t => L + t / T * (W - L - R);
+  const y0 = 18, h1 = 30, y2 = 60, h2 = 30;
+  for (const ru of meta.runs) {
+    const a = X(ru.t0), b = X(ru.t0 + ru.dur);
+    x.fillStyle = ru.kind === 'eog' ? css('--idle') : css('--grid'); x.fillRect(a + 1, y0, b - a - 2, h1);
+    x.fillStyle = css('--muted'); x.font = '11px system-ui';
+    const short = {'Eyes open': 'open', 'Eyes closed': 'closed', 'Eye movements': 'eye mvt'}[ru.name] || ru.name.replace('MI run ', 'MI ');
+    const label = x.measureText(ru.name).width < b - a - 8 ? ru.name : short;
+    if (x.measureText(label).width < b - a - 4) x.fillText(label, a + 4, 12);
+  }
+  for (const tr of meta.trials) { x.fillStyle = css('--c' + tr.cls); const a = X(tr.on + meta.cue_sec), b = X(tr.on + meta.mi_end); x.fillRect(a, y0 + 4, Math.max(1, b - a), h1 - 8); }
+  x.fillStyle = css('--grid'); x.fillRect(L, y2, W - L - R, h2);
+  const px = (W - L - R) / T * meta.step_sec, col = css('--' + mode);
+  x.fillStyle = col;
+  for (let i = 0; i < decs.length; i += Math.max(1, Math.floor(1 / Math.max(px, 1e-3) / 3))) {
+    const d = decs[i]; x.globalAlpha = Math.max(0, Math.min(1, d.p[mode])); x.fillRect(X(d.t), y2, Math.max(1, px * 3), h2);
+  }
+  x.globalAlpha = 1;
+  for (const e of events) if (e.mode === mode) { x.fillStyle = e.correct ? css('--on') : css('--online'); x.fillRect(X(e.t_end) - 1, y2 + h2 + 2, 2, 8); }
+  x.strokeStyle = css('--ink'); x.lineWidth = 2; x.beginPath(); x.moveTo(X(now), 4); x.lineTo(X(now), y2 + h2 + 4); x.stroke();
+  x.fillStyle = css('--muted'); x.fillText(`dataset: imagery periods by class · P(MI) (${mode}) · rule events`, L, y2 + h2 + 24);
+}
+
+// ---------------------------------------------------------------- running score
+const thr = 0.5;
+function updateStats() {
+  if (!meta) return;
+  updateRuleStats();
+  const from2 = $('fromRun2').checked, rows = [];
+  for (const m of MODES) {
+    let tp = 0, fn = 0, tn = 0, fp = 0, idleN = 0, idleA = 0; const peak = new Map(), done = new Set();
+    for (const d of decs) {
+      const p = d.p[m];
+      if (d.kind === 'eog') { idleN++; if (p >= thr) idleA++; continue; }
+      if (from2 && d.mr < 1) continue;
+      if (d.kn >= .5) { const pos = d.y >= .5; if (pos) { p >= thr ? tp++ : fn++; } else { p < thr ? tn++ : fp++; } }
+      if (d.tr >= 0 && d.trel != null) {
+        const key = d.mr * 100 + d.tr;
+        if (d.trel >= 4.5 && d.trel <= 7) peak.set(key, Math.max(peak.get(key) || 0, p));
+        if (d.trel > 7) done.add(key);
+      }
+    }
+    let hit = 0, nt = 0; for (const k of done) if (peak.has(k)) { nt++; if (peak.get(k) >= thr) hit++; }
+    const mr = tp + fn ? tp / (tp + fn) : NaN, rr = tn + fp ? tn / (tn + fp) : NaN;
+    const pct = v => isNaN(v) ? '–' : (100 * v).toFixed(0) + '%';
+    rows.push(`<tr><td><span style="color:var(--${m});font-weight:650">${m}</span></td><td>${pct((mr + rr) / 2)}</td><td>${pct(mr)}</td><td>${pct(rr)}</td><td>${pct(idleN ? idleA / idleN : NaN)}</td></tr>`);
+  }
+  $('stats').innerHTML = rows.join('');
+  $('statsNote').textContent = `${from2 ? 'MI runs counted from MI run 2 (run 1 calibrates "calib" and was used to tune the rule).' : 'All MI runs.'} ${meta.calib_note}.`;
+}
+// minutes of MI-run / idle stream played so far (one decision = step_sec)
+function playedMinutes(from2) {
+  let mi = 0, idle = 0;
+  for (const d of decs) { if (d.kind === 'eog') idle++; else if (!from2 || d.mr >= 1) mi++; }
+  return [mi * meta.step_sec / 60, idle * meta.step_sec / 60];
+}
+function updateRuleStats() {
+  const from2 = $('fromRun2').checked, [mMin, iMin] = playedMinutes(from2), rows = [];
+  const doneTrials = new Set();
+  for (const d of decs) if (d.kind === 'mi' && (!from2 || d.mr >= 1) && d.tr >= 0 && d.trel > 7.5) doneTrials.add(d.mr * 100 + d.tr);
+  for (const m of MODES) {
+    const ev = events.filter(e => e.mode === m), mi = ev.filter(e => e.kind === 'mi' && (!from2 || e.mr >= 1));
+    const ok = mi.filter(e => e.correct && !e.dup), bad = mi.filter(e => !e.correct), idle = ev.filter(e => e.kind === 'eog');
+    const caught = new Set(ok.map(e => e.mr * 100 + e.trial).filter(k => doneTrials.has(k)));
+    const lat = ok.map(e => e.latency).sort((a, b) => a - b), med = lat.length ? lat[Math.floor(lat.length / 2)] : null;
+    const okc = ok.filter(e => e.pred != null), right = okc.filter(e => e.pred === e.cls);
+    const rightDone = new Set(right.map(e => e.mr * 100 + e.trial).filter(k => doneTrials.has(k)));
+    const f = v => v == null ? '–' : v;
+    rows.push(`<tr><td><span style="color:var(--${m});font-weight:650">${m}</span></td>` +
+      `<td>${doneTrials.size ? `${caught.size}/${doneTrials.size}` : '–'}</td>` +
+      `<td>${f(mMin > .2 ? (bad.length / mMin).toFixed(2) : null)}</td>` +
+      `<td>${f(iMin > .2 ? (idle.length / iMin).toFixed(2) : null)}</td>` +
+      `<td>${mi.length ? Math.round(100 * ok.length / mi.length) + '%' : '–'}</td>` +
+      `<td>${med != null ? med.toFixed(1) + ' s' : '–'}</td>` +
+      `<td>${okc.length ? Math.round(100 * right.length / okc.length) + '%' : '–'}</td>` +
+      `<td>${doneTrials.size ? Math.round(100 * rightDone.size / doneTrials.size) + '%' : '–'}</td></tr>`);
+  }
+  $('rstats').innerHTML = rows.join('');
+}
+function showClf() {
+  const lab = {ready: '4-class: ' + clf.note, loading: '4-class: ' + clf.note + '…', off: '4-class: off', error: '4-class error: ' + clf.note};
+  $('clfState').textContent = lab[clf.status] || clf.note;
+}
+function updateEvLog() {
+  const ev = events.filter(e => e.mode === mode);
+  $('evCount').textContent = ev.length ? `${ev.length} events (${mode})` : '';
+  if (!ev.length) { $('evrows').innerHTML = '<tr><td colspan="9" class="sub">no events yet</td></tr>'; return; }
+  $('evrows').innerHTML = ev.slice(-10).reverse().map(e => {
+    const res = e.dup ? '<span class="dup">duplicate</span>' : e.correct ? '<span class="ok">✓</span>' : '<span class="bad">✗ false</span>';
+    const c4 = e.pred == null ? (clf.status === 'off' || clf.status === 'error' ? '–' : '<span class="sub">…</span>')
+      : `${CLS[e.pred]} <span class="sub">${Math.round(100 * e.pred_conf)}%</span>` +
+        (e.correct && !e.dup ? (e.pred === e.cls ? ' <span class="ok">✓</span>' : ' <span class="bad">✗</span>') : '');
+    const task = e.kind === 'eog' ? 'idle' : (e.trial >= 0 ? CLS[e.cls] : '–');
+    return `<tr><td>${fmt(e.t_fire)}</td><td>${fmt(e.t_start)}–${fmt(e.t_end)}</td><td>${e.p.toFixed(2)}</td>` +
+      `<td>${e.run_name}${e.trial >= 0 ? ' · ' + (e.trial + 1) : ''}</td><td>${task}</td><td>${e.overlap.toFixed(1)} s</td>` +
+      `<td>${e.latency != null ? e.latency.toFixed(1) + ' s' : '–'}</td><td>${res}</td><td>${c4}</td></tr>`;
+  }).join('');
+}
+addEventListener('resize', drawAll);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+connect();
+</script>
+</body>
+</html>

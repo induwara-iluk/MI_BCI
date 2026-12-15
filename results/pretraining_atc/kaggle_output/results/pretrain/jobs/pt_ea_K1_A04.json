@@ -1,0 +1,15 @@
+{
+ "id": "pt_ea_K1_A04",
+ "kind": "pretrain",
+ "family": "zero calibration",
+ "montage": "K1",
+ "align": "ea",
+ "target": 4,
+ "method_tag": "EA",
+ "epochs": 200,
+ "patience": 30,
+ "batch": 128,
+ "lr": 0.001,
+ "aug": "sr+mirror",
+ "seed": 1
+}

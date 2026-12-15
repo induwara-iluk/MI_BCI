@@ -3,3 +3,4 @@ keras>=3
 numpy
 scipy
 h5py
+torch

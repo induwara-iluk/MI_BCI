@@ -23,13 +23,19 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 | Candidate main model | **TCFormer** (Altaheri et al. 2025, Sci. Rep.), repo in `Models/TCFormer`. Plain TCFormer is below ATCNet (K1 70.4 vs 73.3; ch22 82.3 vs 84.4 with sr+mirror), but with EA + AdaBN it is the best K1 model (79.0) |
 | Default architecture | TCFormer with one transformer block shared across depth (`share_trans`, 58.7k weights on K1, 47% of TCFormer). With 3 seeds: −1.0 pp vs base without adaptation, −0.3 pp (n.s.) with online EA + AdaBN |
 | Realtime pipeline (K1) | EA on training data + online cumulative EA reference + online BN statistics, updated on every trial for the whole session, starting from training statistics (n0 = 10). Never freeze after a calibration block (−3.4 pp). ~18 ms per trial on GPU |
+| 5-class (rest + 4 MI), K1 | **74.6%** 5-class online (TCFormer base, EA + online EA/BN, 3 seeds, 2026-12-12). MI-vs-rest AUC 98.6%, but with argmax rest recall is 79% (21% false MI during rest) at 99% MI sensitivity. Cue-locked only; in a sliding window it failed (rest = timing artefact). After fine-tuning on all window positions + HMM decoder (2026-12-14): **43%** trials right end to end on E vs 38-40% for the two-step pipeline |
 | Noise threshold (single seed) | Mean Δ over 9 subjects < ~3 pp and single-subject Δ < ~5 pp are noise (3 independent runs of TCFormer K1: per-subject SD 3.4 pp) |
-| Next step | Download the `tcformer-share-tta-online` output (accuracy vs trial); LOSO pretraining + online EA/AdaBN; the online pipeline on ATCNet and 22 ch; CPU latency |
+| Montage / window check (2026-12-15) | K1C56 (C5/C6 instead of CP1/CP2) **79.9%** vs K1 78.0% online (+1.9 pp, 7/9, better in all 3 seeds, but p = 0.07–0.11, n.s.; no gain without adaptation). Window start 2.0 s ≈ 1.5 s (+1.4, n.s.); starting at 2.5 s or later costs 4–17 pp, so the first 0.5 s after the cue is essential |
+| Next step | Confirm K1C56 (more seeds / K1C56 + 2.0–6.0 window); LOSO pretraining + online EA/AdaBN; the online pipeline on ATCNet and 22 ch; CPU latency |
 
 ## Experiment index
 
 | Date | Experiment | Montage(s) | Headline | Folder / notebook |
 |---|---|---|---|---|
+| 2026-12-15 | TCFormer cue_aligned vs time_shift (±1 s) + Sayuru's detector on wavelet_soft_6 full sessions, weights saved (notebooks ready, not run) | K1 | pending | `code/wavelet_pipeline/` |
+| 2026-12-14 | 5-class sliding window: fine-tune on every window position of T (+ no-task rest) + HMM decoder, decoder tuned on held-out T | K1 | E end-to-end correct trials **43%** (vs 20% before, two-step 38-40%), class right of hits 67%, FA 1.3/min | `results/sliding_5class_ft/`, `code/sliding_5class/` |
+| 2026-12-15 | K1 vs K1C56 (CP1/CP2 → C5/C6) + K1 time windows (6 windows), share_trans + EA + on\|cum, 3 seeds (Kaggle `k1-improved-timeshifts`, 189/189 jobs) | K1, K1C56 | K1C56 79.9 vs 78.0 on\|cum (+1.9, 7/9, n.s.); stored +0.5 (n.s.); window 2.0–6.0 79.4 (+1.4, n.s.); later starts −4 to −17 pp | `results/channel_window/`, `code/tcformer_k1_c56_windows.ipynb` |
+| 2026-12-12 | 5-class TCFormer (rest + 4 MI): share_trans / base + EA + online EA/BN, MI-only sr+mirror, 3 seeds, 3.5 s windows (Kaggle `rest-and-classes`, 54/54 jobs) | K1 | 5-class **74.6** (base, on\|cum) / 73.8 (share); MI-vs-rest AUC 98.6, MI sensitivity 99.3, rest recall only 79.3; 4-class MI inside the 5-class model 70.4–71.3 (vs 78.9 for the 4-class model) | `results/tcformer_5class/`, `code/tcformer_5class_rest.ipynb` |
 | 2026-12-04 | ASR preprocessing check: EEGNet on raw vs filtered vs filtered+ASR, 3 seeds (notebook ready, not yet run) | 8 ch (C3 Cz C4 FC3 FC4 CP3 CP4 Pz) | pending | `code/asr_validation_eegnet.ipynb` |
 | 2026-12-02 | TCFormer within-subject + EA / AdaBN at test time (Kaggle `ea-adabn`) | K1 | **79.0** EA(R_E)+AdaBN vs 71.5 (+7.6 pp, 9/9, p = 0.004); AdaBN alone +4.1, EA alone +3.5 | `results/tcformer_ea_adabn/`, `code/tcformer_ea_adabn.ipynb` |
 | 2026-12-03 | share_trans vs base + EA + AdaBN, offline vs online (causal) test-time adaptation, 3 seeds (Kaggle `tcformer-share-tta-online`) | K1 | online = offline (78.5 / 78.8 vs 78.3 / 79.0 on trials 49–288); +7.7 pp vs z-score, 9/9; share_trans −0.3 pp vs base (n.s.); freezing after calibration −3.4 pp | `results/tta_online/`, `code/tcformer_share_tta_online.ipynb` |
@@ -39,14 +45,413 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 | 2026-12-01 | Data augmentation (S&R, mirror) | K1, ch22 | sr+mirror: +2.2 / +3.4 pp; ch22 p = 0.008 | `results/augmentation/`, `code/augmentation.ipynb` |
 | 2026-12-01 | EA-ATCNet (electrode attention) | K1, ch22 | −6.0 / −9.9 pp vs ATCNet, ruled out | `results/ea_atcnet_results.png`, `code/channel_attention.ipynb` |
 | ~2026-11-30 | 8-channel montage selection (K1 vs mRMR vs random) | 8 ch subsets | K1 best (73.3%) | `Code/atcnet.ipynb` |
-| ~2026-10-13 | EEG-Conformer channel-reduction study | 4/8/16/22 | 22 ch 66.6%; literature 8 ch 62.0% | `Models/EEG-Conformer/channel_experiments.csv` |
+| ~2026-10-13 | EEG-Conformer basic run, paper protocol (best test epoch) | 22 | best-epoch 77.7%, average 66.4% (gap from the paper = protocol) | `Models/EEG-Conformer/Conformer basic run/` |
+| ~2026-10-12 | ATCNet channel reduction, mRMR subsets (meta-learning cell written, not run) | 4/8/16/22 | 59.6 / 69.9 / 77.5 / 80.5% | `Models/EEG-ATCNet/Results and trials/Meta Learning/` |
+| ~2026-10-08 | ATCNet channel reduction, global (dendrogram) subsets | 4/8/16/22 | 56.6 / 61.2 / 64.9 / 65.1%; 22 ch far below the baseline, so the input data was probably different (unreliable) | `Models/EEG-ATCNet/Results and trials/channel_experiments.csv` |
 | ~2026-10-02 | ATCNet with 4/8/16/22 channels | 4/8/16/22 | 16 ch ≈ 22 ch; 4 ch drops a lot | `Models/EEG-ATCNet/Results and trials/` |
-| ~2026-09-30 | ATCNet vs EEG-Conformer baseline | 22 | ATCNet better on every subject | `Models/EEG-ATCNet/Results and trials/` |
+| ~2026-09-30 | ATCNet vs EEG-Conformer baseline | 22 | ATCNet 79.3% vs Conformer 66.6%, better on every subject | `Models/EEG-ATCNet/Results and trials/` |
+| ~2026-09-25 | EEG-Conformer LOSO pretrain → fine-tune | global-8/16, 22 | fine-tuned 59–61%, **−4 to −7 pp vs scratch**; zero-shot ~45% | `Models/EEG-Conformer/Trials and results/` |
+| ~2026-09-24 | EEG-Conformer channel-reduction study (global / literature / random) | 4/8/16/22 | 22 ch 66.6%; global-8 65.0%; literature 8 ch 62.0% | `Models/EEG-Conformer/channel_experiments.csv` |
+
+Full write-up with figures for the Sep–Oct rows: `Models/EARLY_EXPERIMENTS_Sep-Oct_2026.md`.
 
 ---
 
 ## Daily entries
 
+### 2026-12-15 (Tue, late night): two Kaggle notebooks on Sayuru's wavelet data, weights saved (`code/wavelet_pipeline/`)
+
+**Work done**
+- `tcformer_wavelet_timeshift.ipynb`: best K1 4-class recipe (TCFormer share_trans, EA, sr+mirror, 500 epochs, window 2.0-6.0 s) on `wavelet_soft_6` full sessions (T -> E), 2 versions x 9 subjects x 3 seeds = 54 trainings (~3 h, T4 x2):
+  - `cue_aligned`: the usual recipe.
+  - `time_shift`: each trial cropped from a 1.0-7.0 s epoch with the start drawn uniformly in cue -1 ... +1 s every epoch; checkpoint chosen on the mean val loss over shifts -1/-0.5/0/+0.5/+1 s. This is the fix for the post-cut error (2026-12-07).
+  - Tests: stored + on|cum at the cue, and a shift curve (-1 ... +1 s, both conditions). Saves `weights/<version>/ea_share_trans_K1_A0x_s<seed>.pt` in the 5-class checkpoint format (loads with `sliding_5class.StreamModel`, checked).
+- `detector_wavelet.ipynb`: Sayuru's MI-benchmark unchanged except (marked `# [FYP]`): full `wavelet_soft_6` sessions instead of the dev split, saves fine-tuned `models/{ATCNet,EEGTCNet}_wav6K1_seed{42,43,44}_A0x.pt`, the pretrained models, and `streams/streams_A0x.npz` (P(MI) per network / ensemble / HMM for every E run + ground truth, onsets, labels, EA matrix, thresholds) for an offline join. The multi-dataset driver cells were removed.
+- Smoke-tested both notebooks locally by executing every code cell (CPU, A01-A03, 1-3 epochs): all cells run; detector weights load in `Inference_pipeline/mi_detector.ATCNet`; TCFormer checkpoints load in `StreamModel`.
+- Interpreted "x6" as the wavelet 6x-sigma dataset (`wavelet_soft_6`).
+
+**Notes**
+- The local `mi_detector.py` still picks "global8" channels and band-passes 8-30 Hz itself; it needs a K1 / no-extra-filter option before it can use the wav6K1 weights. Live input must get Sayuru's causal preprocessing first.
+- Stream labels are stored 1-4 as in the files.
+
+**Next steps**
+- [ ] Run both on Kaggle (input `roshelleperera/wavelet-based-eeg-preprocessing`), download to `results/tcformer_wavelet/` and `results/detector_wavelet/`.
+- [ ] Join offline: detector streams -> HMM events -> time_shift TCFormer with the late class decision; score end to end on E runs 2-6 vs 38-43%.
+
+### 2026-12-15 (Tue, night): plan to train on Sayuru's wavelet data + join with his detector (chat, no runs yet)
+
+**Read**
+- `roshelleperera/wavelet-based-eeg-preprocessing`: K1 channels only, causal 50 Hz notch + 4–40 Hz Butterworth, then causal stationary-wavelet (db4, 5 levels) soft thresholding at 4× or 6× the eyes-closed calibration sigma; D4 (8–16 Hz, mu) left untouched; 0.1 s blocks, 0.1 s look-ahead. Outputs: full sessions `wavelet_datasets/wavelet_soft_{4,6}/A0x{T,E}.mat` and `dev_split/` (T runs 1–3 → "T", runs 4–6 → "E").
+- `roshelleperera/mi-benchmark`: MI-vs-rest detector (EEG-TCNet + ATCNet ensemble, 2 s windows every 0.1 s, dense soft labels, aux 4-class head, cross-subject pretrain + fine-tune, EA, E run 1 = calibration, HMM + event rule). Run on the dev_split only (session E untouched).
+
+**Sayuru's benchmark results (dev split, 9 subjects, 3 seeds, with HMM)**
+
+| preprocessing | window AUC | TPR | FP/min |
+|---|---|---|---|
+| raw (no filter) | **0.758** | **0.877** | **2.06** |
+| filter only (p1) | 0.722 | 0.760 | 2.50 |
+| wavelet soft 4 | 0.721 | 0.762 | 2.53 |
+| wavelet soft 6 | 0.722 | 0.757 | 2.50 |
+| ASR (best k) | 0.723 | 0.760–0.782 | 2.36–2.62 |
+
+- Wavelet = filter only for detection (no gain); raw is clearly best. Likely the 4 Hz high-pass removes slow cue-locked activity (evoked potential / EOG) that the detector uses, so raw may be partly "cheating" on the cue.
+
+**Plan agreed in chat (to confirm)**
+1. 4-class: our best recipe (TCFormer share_trans, K1, EA + sr+mirror, online EA/BN on|cum, 3 seeds) on raw vs filter-only vs wavelet_soft_6, each with and without random time-shift (crop jitter) augmentation — the fix proposed on 2026-12-07 for the post-cut error (0.25 s shift = −21 pp).
+2. Detector: Sayuru's benchmark on full T → E (not dev split), saving weights and P(MI) streams.
+3. Join: detector → HMM → event → jittered 4-class TCFormer with the late class decision (2026-12-14), scored end to end on E runs 2–6, against 38–43%.
+
+### 2026-12-15 (Tue, later): write-up of the early experiments (Sep–Oct) from `Models/`
+
+**Work done**
+- Went through every result folder under `Models/` and wrote `Models/EARLY_EXPERIMENTS_Sep-Oct_2026.md`: 9 experiments in time order, with setup, tables and figures. The figures were copied to `Models/history_images/`.
+- Built a 9-slide progress deck in the mid-review theme: `Our Documentation/Progress Presentation/model_progress.pptx` (Conformer → ATCNet → K1 → fine-tuning ×2 → TCFormer + EA/AdaBN → shared transformer → pipeline). Speaker notes on every slide; the demo-video slot on slide 9 is still empty.
+- Corrected the dates in the experiment index. The Conformer channel study ran on Sep 24, not Oct 13 (the Oct 13 folder is a re-download). Added rows that were missing: Conformer pretrain → fine-tune (Sep 25), ATCNet global-subset run (Oct 8), ATCNet mRMR run (Oct 12), Conformer paper-protocol run (Oct 13).
+
+**Findings worth remembering**
+- Early cross-subject fine-tuning on Conformer *hurt* (−4 to −7 pp) without EA. With ATCNet + EA in December it helped.
+- The Oct 8 ATCNet run gives 22 ch = 65.1%, against 79–80% in the other ATCNet runs, so it probably used different input data. Do not quote its absolute numbers.
+- The "Meta Learning" folder holds only the mRMR channel sweep. The Reptile/FOMAML cell was never run.
+
+### 2026-12-15 (Tue): results of K1 vs C5/C6 montage and K1 time windows (Kaggle `k1-improved-timeshifts`)
+
+**Work done**
+- Downloaded the kernel output (`kaggle kernels output induwarailukkumbura/k1-improved-timeshifts`) to `results/channel_window/` (flattened the nested `results/channel_window/` folder; 189/189 jobs = 7 configs × 9 subjects × 3 seeds, all finished). Design: see the 2026-12-14 "notebook for K1 vs C5/C6" entry below.
+- Extra check in chat: paired t-test over subjects, per-seed means, seed SD, late-trial accuracy.
+
+**Results: montage (window 1.5–6.0 s, 3 seeds, mean of 9 subjects)**
+
+| condition | K1 | K1C56 | Δ | subjects better | p (Wilcoxon / t) | tongue recall K1 → C56 |
+|---|---|---|---|---|---|---|
+| stored (no adaptation) | 74.0 | 74.5 | +0.5 | 5/9 | 0.65 / 0.59 | 73.4 → 71.3 |
+| **on\|cum (realtime)** | 78.0 | **79.9** | **+1.9** | 7/9 | 0.07 / 0.11 | 74.3 → 76.6 |
+
+- on\|cum per subject (C56 − K1): A01 −0.7, A02 −4.2, A03 +1.3, A04 +2.4, A05 +5.8, A06 +1.0, A07 +1.7, A08 +4.3, A09 +5.3. Per-seed means K1 77.5 / 78.2 / 78.2 vs C56 80.3 / 80.1 / 79.2, so C56 is ahead in **all 3 seeds**. Late trials (49–288): 78.2 → 79.9.
+- Seed SD of one subject's K1 accuracy: 2.2 pp (on\|cum), 2.8 pp (stored).
+
+![K1 vs K1C56 per subject](images/2026-12-15_fig2_K1_vs_C56_per_subject.png)
+![confusion K1 vs K1C56](images/2026-12-15_fig1_confusion_K1_vs_C56.png)
+
+**Results: windows (K1, on\|cum / stored)**
+
+| window (s) | length | on\|cum | Δ | stored | Δ |
+|---|---|---|---|---|---|
+| 1.5–6.0 (current) | 4.5 | 78.0 | | 74.0 | |
+| 2.0–6.0 | 4.0 | 79.4 | +1.4 (7/9, p = 0.08) | 74.5 | +0.4 |
+| 2.5–6.0 | 3.5 | 73.6 | −4.4 (1/9) | 70.1 | −4.0 |
+| 2.5–5.5 | 3.0 | 73.7 | −4.3 (1/9) | 68.9 | −5.1 |
+| 3.0–6.0 | 3.0 | 67.5 | −10.5 (0/9) | 64.1 | −9.9 |
+| 3.25–6.25 | 3.0 | 61.1 | −16.9 (0/9) | 57.7 | −16.3 |
+
+![K1 windows](images/2026-12-15_fig3_windows.png)
+![K1 windows per class](images/2026-12-15_fig4_windows_per_class.png)
+
+**Analysis / notes**
+- **C5/C6 looks better, but it is not proven yet.** +1.9 pp online, 7/9 subjects and consistent over the 3 seeds, but p ≈ 0.07–0.11 and below the ~3 pp noise rule; without adaptation (stored) there is no gain (+0.5). A02 gets worse (−4.2, tongue 60.6 → 52.8). Treat K1C56 as a promising candidate, not yet the new fixed montage.
+- **The tongue hypothesis is only half supported.** Online tongue recall rises 74.3 → 76.6 (big for A05 +12, A04 +6, A07 +6), but tongue→foot confusion does not drop (7.9 → 8.3) and stored tongue recall falls (73.4 → 71.3). Much of the online gain is in the hands (left 79.3 → 82.4, right 81.8 → 83.7), which makes sense: C5/C6 sit over the lateral hand areas, while CP1/CP2 are close to CPz/Cz and largely redundant.
+- **The first ~0.5 s after the cue carries a lot of information.** Dropping the 0.5 s before the cue costs nothing (2.0–6.0 even +1.4, n.s.), but starting at 2.5 s loses ~4 pp and at 3.0 s ~10 pp, even though MI continues to 6.0 s. Shorter windows at the same start (2.5–5.5 vs 2.5–6.0) cost almost nothing, so start time matters, not length. For the realtime/sliding pipeline this means the classifier relies on early post-cue activity (cue-evoked response + early ERD), which is one reason cue-free sliding windows are hard (see 2026-12-14).
+- 2.0–6.0 (4.0 s) is as good as 1.5–6.0 with 0.5 s less latency and no pre-cue data, so it is the better default for online use.
+- K1C56 at 1.5–6.0 vs K1 at 2.0–6.0: +0.5 pp only (5/9), so the two gains have not been tested together.
+
+**Decisions / next steps**
+- [ ] Run K1C56 with the 2.0–6.0 window (and more seeds, e.g. 5) to see whether the two gains add up and whether C56 becomes significant.
+- [ ] If confirmed, switch the fixed montage to K1C56 and the window to 2.0–6.0 s; until then keep K1 as the reported montage.
+- [ ] Check A02 separately (it is the only subject where C56 clearly hurts).
+
+---
+
+### 2026-12-14 (Mon, evening): 5-class sliding window fixed with fine-tuning + HMM decoder (`code/sliding_5class/`)
+
+**Work done**
+- `finetune_5class.py`: fine-tunes the existing 5-class weights (share_trans, seed 1, same EA reference R_T, z-score and architecture, BN statistics frozen) on windows at **every position** of session T: MI if >= 60 % of the window is inside an MI period (= random shifts of about -1 ... +1.5 s), rest if <= 15 % (all inter-trial positions) **plus the eyes-open / eyes-closed / eye-movement recordings of T as rest**; mirror augmentation, 8 epochs x 2500 windows, AdamW 2e-4. Validation = last MI run of T + last 25 % of the no-task recordings. CPU, about 4-7 min per subject. Weights: `results/tcformer_5class/results/rest5/weights_ft/`. Session T read from `Datasets/2a/BCICIV_2a_gdf/A0xT.gdf` (checked: the .mat runs = GDF from each 32766 marker + 100 samples, same uV values).
+- `sliding_5class.py --decoder hmm`: the same decoder as the two-step detector (2-state HMM on P(MI), mean MI 3 s / rest 5 s, dwell, 5 s refractory, re-arm), plus a prior correction of P(MI) (rest was 1 of 5 classes) and the class decided from the mean 4-class probabilities over the `--decide` s **after** detection. `--session T` streams the held-out part of T. New scoring `score_pipeline` = the two-step replay rules (hit = detection 3-6 s after trial start, FA per minute of MI-run time). The viewer draws the HMM posterior (blue).
+- `tune_and_test.py`: decoder settings chosen on held-out T (max end-to-end correct with FA <= 1.5/min), then applied unchanged to E. Results in `results/sliding_5class_ft/` (`E_comparison.csv`, per-subject CSVs, `ft_E/sliding_viewer.html`).
+
+**Results (session E, 9 subjects, seed 1, settings chosen on T: thr 0.8, dwell 1.2 s, decide 3 s, refractory 5 s)**
+
+| | trials detected | class right of hits | **trials right end to end** | FA / min (MI runs) | FA / min (no-task) |
+|---|---|---|---|---|---|
+| original weights + old threshold decoder | 61% | 33% | 20% | 3.4 | 8.5 |
+| original weights + HMM decoder | 59% | 63% | 38% | 2.1 | 5.6 |
+| **fine-tuned + HMM decoder** | 64% | **67%** | **43%** | 1.3 | 4.4 |
+| two-step pipeline (detector + 4-class), for reference | 69% | 54% (57% ens.) | 38% (40% ens.) | 1.1 | not measured |
+
+Window level (E): 5-class acc 44 -> 54%, 4-class inside MI 48 -> 57%, rest recall between trials 51 -> 57%, no-task 35 -> 39%; shift check rest recall at +-0.5 s 56-59 -> 62-73% (flatter, but still a peak at 0).
+
+**Analysis / notes**
+- Most of the gain is the decoder: deciding the class ~3 s after detection (when the 3.5 s window is mostly inside the MI period) instead of from the first windows (mostly pre-cue data) doubles end-to-end accuracy with the old weights (20 -> 38%). The HMM + refractory also stops the "one event over 4 trials" problem.
+- Fine-tuning adds about 5 pp end to end and cuts false activations (2.1 -> 1.3/min), and it is better on 8/9 subjects (A06 +15 pp, A05 +9, A09 +8, A04 +7; A03 -0.4).
+- Now slightly above the two-step pipeline end to end (43 vs 38-40%) with far better class accuracy on hits (67 vs 54-57%), but a lower detection rate (64 vs 69%) and slightly more FA (1.3 vs 1.1/min; the denominators differ a little). Single seed vs the 3-seed original, so the comparison is conservative for the fine-tuned model.
+- Still unsolved: rest in the no-task recordings (39% window recall, 4.4 FA/min). Possibly the online EA/BN adaptation drifting while streaming the no-task runs after the MI runs; on held-out T with fixed statistics the no-task tail was mostly rest. Test with `--no-adapt` / freezing adaptation during no-task.
+- decide = 3 s was the largest value in the grid, so the class is output ~3 s after detection (similar to the two-step slice wait).
+
+**Next steps**
+- [ ] Fine-tune seeds 2 and 3 and average (as in the original 3-seed setup).
+- [ ] Check the online adaptation in the no-task recordings (`--no-adapt`, or `--rest-runs first`).
+- [ ] Put the same HMM decoder + late class decision into the two-step comparison and the mid-review numbers.
+
+### 2026-12-14 (Mon, later): notebook for K1 vs C5/C6 montage and K1 time windows (`code/tcformer_k1_c56_windows.ipynb`)
+
+**Why:** K1's weakest class is tongue (tongue MI sits further out laterally and lower than the C/CP strip), and the 4.5 s window (1.5–6.0 s, starting 0.5 s before the cue) has never been tuned.
+
+**Design** (current best K1 recipe: TCFormer `share_trans`, EA training, sr+mirror, 500 epochs; test = `stored` and the realtime `on|cum`, session E in recording order)
+- Montage: `K1` vs `K1C56` = C5 C3 Cz C4 C6 CP3 CPz CP4 (CP1/CP2 replaced by C5/C6, still mirror-symmetric), window 1.5–6.0. Readout: tongue recall, tongue→foot / foot→tongue confusion, overall accuracy.
+- Windows on K1 (s from trial start; cue 2.0, cue off 3.25, MI end 6.0): 1.5–6.0 (current), 2.0–6.0, 2.5–6.0, 3.0–6.0 (length sweep ending at MI end), plus 3.25–6.25 and 2.5–5.5 (position sweep at 3 s).
+- 7 configs × 9 subjects × 3 seeds = 189 trainings, seed-major order, resumable; ~8–9 h on 2× T4 (estimate). Output `results/channel_window/`.
+- Checked locally: the new window loader equals the old loaders at 1.5–6.0 (same shuffle/split, same recording order); every window fits all 288 trials of all 9 subjects; a 2-epoch run of `run_cw.py` works for K1 and K1C56 at 3.25–6.25; results and figure cells run on synthetic rows.
+
+**Decisions / next steps**
+- [ ] Run on Kaggle (smoke test first), download to `results/channel_window/`, add results here.
+
+---
+
+### 2026-12-14 (Mon): 5-class model in a sliding window (`code/sliding_5class/`)
+
+**Work done**
+- `code/sliding_5class/sliding_5class.py`: slides a 3.5 s window every 0.2 s over the continuous session E (no cue information), with the realtime adaptation (online EA reference + online BN, updated every 3.5 s), 3 seeds averaged. Scores windows, events (threshold on smoothed P(MI)), false activations per minute (between trials and in the eyes-open / eyes-closed / eye-movement recordings), and a **shift check**: the cue-locked training windows moved by −1 … +1 s. `sliding_viewer.py` builds the dashboard `results/sliding_5class/sliding_viewer.html`. Committed and merged into main.
+- Tested on A01 only (share_trans, 3 seeds); the 9-subject run is still to do.
+
+**Result (A01)**
+
+| | value |
+|---|---|
+| 5-class acc, cue-locked windows (= Kaggle test) | 79.5% |
+| 5-class acc, all sliding windows | 54.6% |
+| rest recall between trials / no-task recordings | 26.9% / 26.2% |
+| shift check, rest recall at −0.1 / −0.05 / **0** / +0.05 / +0.1 s | 56 / 71 / **96** / 64 / 30% |
+| events (thr 0.7): trials hit / class right of hits / false activations per min (no-task) | 60% / 46% / 7.4 |
+
+**Analysis / notes**
+- **The rest class is a timing artefact.** The model calls a window "rest" only if it ends exactly at the cue (±50 ms). It learned the fixed positions of the cue / fixation-beep events in the window, not the absence of MI. Without adaptation it is the same (rest recall 62% at the training position ±0.25 s), so this is not caused by the online statistics.
+- The MI classes depend less on exact timing (82% at 0 s, 77% at ±0.1 s, 64–66% at ±0.5 s), similar to the ATCNet finding in `Inference_pipeline/README.md`.
+- So the 2026-12-12 detection numbers (AUC 98.6%) are not valid for realtime use.
+
+**Result, all 9 subjects (share_trans, 3 seeds, adapt) vs the two-step pipeline (`results/pipeline_replay*`)**
+
+| | sliding 5-class | two-step (detector + 4-class) |
+|---|---|---|
+| shift check rest recall at 0 / ±0.1 / ±0.5 s | 94 / 77,68 / 62,59% | – |
+| rest recall between trials / no-task recordings | 50% / 33% | – |
+| mean P(MI) in MI / rest stretches | 0.87 / 0.69 | – |
+| trial hit rate (thr 0.6 / 0.7) | 67% / 80% | 69% |
+| class correct of hits | 38% / 40% | 54% (57% ensemble) |
+| correct trials end to end | 26% / 32% (best 45% at thr 0.9, FA 5.7/min) | 38% (40% ensemble) |
+| false activations / min | 2.5 / 3.3 between trials, 7.3 / 7.8 no-task | 1.1 (per minute of whole session) |
+
+- The 9-subject run confirms A01: **the sliding 5-class model is worse than the two-step pipeline on every event metric.** At the same hit rate (~68%) it gets 26% of trials right end to end vs 38%, with 2–3× the false activations; the no-task FA rate (~7–8/min) is unusable.
+- It wins on end-to-end only for weak subjects (A02, A05, A06, A09), and those are the ones with 5–10 false activations per minute, so the "hits" there come from firing all the time.
+- The rest class does not mean "no MI": P(MI) is 0.69 on average in rest stretches. Rest recall is 94% only at the exact training position, so the cue-locked 74.6% / AUC 98.6% from 2026-12-12 come from the timing artefact.
+- Even inside MI time the 4-class part is weaker (49% over all sliding windows vs 70% cue-locked).
+- Caveat: two-step false/min is divided by the whole stream and was not measured on the no-task recordings, so the FA comparison flatters it a little; the conclusion holds anyway.
+- Timeline viewer (A01 MI run 3) shows the failure directly: P(MI) stays at 0.75–0.95 for the whole run, above the 0.7 threshold, so no threshold separates MI from the gaps; rest is a thin grey strip everywhere. P(MI) only dips briefly near the cues, and events fire on the recovery right after the dip, so the detector behaves like a cue detector. With no maximum event length and a class fixed once at onset, one event runs over 2–4 trials (e.g. one tongue event over ~45–60 s). The class is decided about 1 s after onset from windows that still mostly hold pre-cue data, while the correct class shows up only near or after the end of the trial (3.5 s window + 1 s causal smoothing). In the gaps the mass goes to tongue / left rather than rest, so tongue acts as a garbage class. Long single-class blocks with sharp edges may come from the online EA/BN update every 3.5 s (compare with adapt off).
+- Conclusion: keep the two-step pipeline. The 5-class model is only worth revisiting after retraining with time-shift augmentation and rest from several positions plus the no-task recordings (next step below).
+
+**Mid-review deck (chat)**
+- Drafted the mid-review Beamer deck (feasibility theme) at `Our Documentation/Mid Review/mid_review.tex` + `figs/`, following the 7-part guideline: overview, work completed, design decisions, results, problems, Gantt, teamwork. Numbers taken from this log. Orange [brackets] mark items teammates must fill in (OpenBCI status, ASR results, roles, literature numbers, dashboard screenshot).
+
+**Decisions / next steps**
+- [ ] Run all 9 subjects: `..\Inference_pipeline\.venv\Scripts\python sliding_5class.py --subject 1 2 3 4 5 6 7 8 9` (about 6 min per subject).
+- [ ] Retrain the 5-class model with random time shifts of every window (rest and MI, e.g. ±1 s), rest windows from several positions between trials and from the no-task recordings of session T; then repeat the sliding test.
+
+---
+
+### 2026-12-12 (Sat): 5-class results, rest + 4 MI (Kaggle `rest-and-classes`)
+
+**Work done**
+- Downloaded the output of the Kaggle kernel `induwarailukkumbura/rest-and-classes` (the run of `code/tcformer_5class_rest.ipynb`) to `results/tcformer_5class/` (29 MB): summary tables, per-subject CSVs, figures, training histories, per-job logs, test-set probabilities (`predictions/*.npz`) and **all 54 weight files** (`weights/*.pt`, with R_T and z-score statistics) for the inference pipeline.
+- Setup as planned on 2026-12-11: K1, TCFormer `share_trans` and `base`, EA training, sr+mirror on MI only, rest balanced per epoch, 500 epochs, 3 seeds × 9 subjects × 2 models = 54 trainings, all finished (about 13.5 min each). Validation 5-class accuracy 88% on average; best epoch about 240–265.
+- Session E: 570 windows per subject (288 MI + 282 rest), tested in recording order.
+
+**Results** (mean ± SD over 9 subjects, seeds averaged per subject; `on|cum` = the realtime pipeline)
+
+| Model | Condition | 5-class acc | bal. acc | MI-vs-rest bal. | MI sensitivity | rest recall | AUC | 4-class MI |
+|---|---|---|---|---|---|---|---|---|
+| share_trans | stored (no adaptation) | **76.1 ± 13.0** | 68.7 | 90.4 | 91.9 | **88.8** | 98.0 | 67.9 |
+| share_trans | on\|cum | 73.8 ± 5.9 | 72.0 | 88.1 | 99.2 | 76.9 | 98.2 | 71.3 |
+| base | stored | 74.8 ± 17.5 | 68.0 | 89.9 | 93.2 | 86.6 | 98.2 | 67.1 |
+| base | on\|cum | **74.6 ± 6.0** | 71.9 | 89.3 | 99.3 | 79.3 | 98.6 | 70.4 |
+| base | on\|ema | 75.0 ± 6.4 | 72.0 | 89.7 | 99.3 | 80.1 | 98.7 | 70.5 |
+
+- share_trans vs base: no difference beyond the noise threshold (on\|cum −0.8 pp, 4/9, p = 0.50). Keep share_trans as the default.
+- Online = offline again: on\|cum 74.6 vs off\|RE\|adabn 74.5 (base). ~18 ms per window on GPU.
+- Per subject (base, on\|cum): best A07 83.4, A01 81.8; worst A09 64.4 (rest recall only 58%), A05 69.7. Rest recall is lowest on A09 58, A08 68, A03 68.
+
+![5-class confusion matrices, stored vs on|cum](images/2026-12-12_5class_fig1_confusion.png)
+
+![Rest recall and MI accuracy over session E](images/2026-12-12_5class_fig3_accuracy_over_session.png)
+
+![All conditions](images/2026-12-12_5class_fig2_conditions.png)
+
+**Analysis / notes**
+- **It works, with caveats.** MI vs rest is separated very well (AUC 98.6%, every subject ≥ 94.8%), and the 5-class model reaches 74.6% online with chance at 20%.
+- **Online adaptation moves the errors onto rest.** Without adaptation, errors are balanced (7% of MI windows called rest, 11% of rest called MI). With on\|cum, MI is almost never missed (1%), but **21–23% of rest windows are called MI**, and this gets worse over the session (rest recall falls from about 82% to about 72%, fig3). In a real BCI a false activation during rest is the worse error. Adaptation still helps the MI classes (+3–4 pp 4-class) and cuts the between-subject SD from 13–17 to 6 pp.
+- **A threshold would fix most of it.** AUC stays at 98%, so the problem is the operating point, not the ranking. A P(rest) threshold that keeps 95% of MI windows detected gives rest recall **92–94%** (on\|cum), vs 77–79% with argmax. This threshold was chosen on session E, so it is an upper bound (oracle); the real threshold must be picked on the T validation split.
+- **Adding rest costs MI accuracy.** 4-class accuracy inside the 5-class model is 70.4–71.3%, vs 78.9% for the 4-class model (2026-12-03). Part of this is probably the shorter window (3.5 s instead of 4.5 s, forced by the gap between trials) and not the rest class itself; untested.
+- **The rest class is easier than real rest.** Rest windows are `[cue − 3.5 s, cue]`: they start 0.1–1 s after the previous MI ended (post-movement beta rebound) and contain the next trial's fixation cross and beep (at cue − 2 s). The model may partly detect these events instead of "no MI", so detection will likely be lower in a self-paced or continuous setting.
+
+**Decisions / next steps**
+- [ ] Add a rest threshold (or a bias on the rest logit) chosen on the T validation split; report rest recall at fixed MI sensitivity (90% / 95%).
+- [ ] Check what the rest class learns: rest windows starting ≥ 1.5 s after MI end (`rest_guard`), and windows that end before the fixation beep; compare.
+- [ ] Separate window length from the rest class: 4-class model with 3.5 s windows.
+- [ ] Try the 5-class weights in the inference pipeline (sliding windows over the continuous recording, not only cue-locked windows).
+
+---
+
+### 2026-12-11 (Fri): 5-class notebook, rest + left / right / foot / tongue (`code/tcformer_5class_rest.ipynb`)
+
+**Why:** one model that both detects motor imagery (vs rest) and names the class, instead of a separate MI-vs-rest stage.
+
+**Design**
+- Rest windows come from the task runs: trials start every 7.6-8.5 s (checked in all 18 files), so between the end of MI (6 s) and the next cue there are always 3.58-4.48 s without MI. No 4.5 s window fits there, so **all classes use 3.5 s windows (875 samples)**: MI = cue + 0.5 to cue + 4.0 s; rest = the 3.5 s ending at the next cue (starts 0.08-0.98 s after the previous MI ended). The first trial of a run has no rest window, so each session has 288 MI + 282 rest windows.
+- Best K1 recipe: TCFormer `share_trans` and `base`, EA training, sr+mirror **on the 4 MI classes only**; rest is not augmented and is resampled each epoch to the mean MI-class count (about 230 per class per epoch). 500 epochs, best-val-loss checkpoint, 80/20 split stratified over 5 classes.
+- Test on session E in recording order (rest k, then MI k): `stored`, `off|RE|adabn`, `on|cum` (realtime pipeline), `on|cum|past`, `on|ema`. Scores: 5-class accuracy / kappa / F1, MI-vs-rest sensitivity, specificity, balanced accuracy and AUC, 4-class MI accuracy (argmax over the 4 MI outputs), confusion matrices.
+- Logging: `logs/notebook.log` and one timestamped log per job (val loss, 5-class accuracy, rest recall every 25 epochs), per-epoch history CSVs. **Weights are saved** (`weights/*.pt` with R_T and z-score statistics) for the inference pipeline.
+- Local CPU smoke test (A01, 3 epochs, both models): every cell runs, classes are balanced per epoch, weights and figures are written. Not a result.
+- Caveat: rest windows contain the fixation beep and MI windows the arrow offset, so MI-vs-rest detection may be optimistic for a cue-free realtime system.
+
+**Next**
+- [ ] Run on Kaggle (GPU T4 x2, ~3-3.5 h for 54 trainings), download `results/rest5/`, log the results here.
+
+### 2026-12-07 (Mon, late night): detector → rule → 4-class ATCNet joined (offline check + live)
+
+**Work done**
+- `code/mi_detector/pipeline_eval.py` (runs with the Inference_pipeline venv): classifies every event of the tuned rule (E MI runs 2–6) with the subject's 4-class ATCNet (S&R + mirror, K1). It also measures how the ATCNet copes when the window is not aligned to the cue. Output: `results/mi_detector/pipeline/`.
+- Live: `realtime/classifier_worker.py` runs the ATCNet in the TensorFlow venv as a separate process. The torch server sends it each event's candidate windows over stdin/stdout (about 60 ms per event, model loads in ~11 s). The dashboard shows the predicted class on the lamp, in the event log and on the timeline, plus 4-class accuracy and end-to-end accuracy. The events CSV gets the prediction columns.
+
+**Result 1: the 4-class ATCNet only works at the exact cue time** (cue-aligned E windows moved earlier or later, mean of 9 subjects)
+
+| Shift (s) | −1.0 | −0.5 | −0.25 | 0 | +0.25 | +0.5 | +1.0 |
+|---|---|---|---|---|---|---|---|
+| 4-class accuracy | 0.418 | 0.482 | 0.547 | **0.754** | 0.539 | 0.486 | 0.464 |
+
+**Result 2: whole chain** (E MI runs 2–6, mean of 9 subjects, 240 trials each)
+
+| Detector | Trials caught | 4-class acc on caught trials (segment as cut) | 4-class acc (most confident of the shifted windows) | End-to-end (caught and right class) |
+|---|---|---|---|---|
+| none | 0.553 | 0.548 | 0.538 | 0.328 |
+| calib | 0.661 | 0.529 | 0.545 | 0.371 |
+| online | 0.680 | 0.536 | **0.559** | **0.383** |
+
+Other inputs tested: a 4.5 s window ending at t_end gave the same as the segment as cut. Averaging over the shifted windows was worse (0.52–0.53).
+
+**Analysis / notes**
+- A 0.25 s shift costs ~21 pp. The ATCNet has learned the response to the cue appearing on screen (the cue arrow's visual evoked response), not only the imagery rhythm.
+- The rule's segments start on average 0.1 s before the cue, with a spread of ±0.7 s. Because the spread is the problem rather than a fixed offset, moving every segment by the same amount cannot fix it.
+- So with the current 4-class weights the chain tops out at ~56% on caught trials (vs 75% with the true cue) and ~38% of all trials end-to-end.
+
+**Decisions / next steps**
+- [ ] Retrain the 4-class ATCNet with random time-shift (crop jitter ±1–1.5 s) augmentation so it does not need the cue, then rerun `pipeline_eval.py`. This is the main fix.
+- [ ] Optionally train the 4-class model on windows cut by the detector itself (train-test match).
+
+### 2026-12-07 (Mon, night): MI segment rule (non-neural) + live events on the dashboard
+
+**Work done**
+- `code/mi_detector/mi_segmenter.py`: a state machine on the P(MI) stream (one value per 0.1 s) that cuts 4 s MI segments for the 4-class classifier. States: armed → dwell (P ≥ on for `dwell` s) → peak (follow P until it drops below `off` or 1.5 s pass, send the 4 s window with the highest P) → refractory (wait `refractory` s and for P < off). An `onset` mode sends the window at the end of the dwell instead.
+- `code/mi_detector/segment_eval.py`: tunes the rule on E MI run 1 (grid: on 0.5–0.8, off = on − 0.1/0.2, dwell 0–1 s, refractory 2–4 s, onset/peak; objective hits − false − 0.5·duplicates), then scores it on E MI runs 2–6 and the idle (EOG) runs. Output: `results/mi_detector/segmenter/`.
+- An event is **correct** when ≥ 2.5 s of its 4 s segment fall in the imagery period (2–6 s after trial start).
+- Dashboard: the lamp now shows the rule state and flashes on each event. New cards: an event log (segment, P, trial, true task, imagery seconds in the segment, latency, correct/false) and live rule settings. Segments are drawn over the EEG, and events are ticked on the session overview. Events are written to `results/mi_detector/live_events/live_events_A0x_<time>.csv` with their sample range, ready for the 4-class classifier.
+- `mi_detector_lib.py` imports the segmenter only if it is present, so the Kaggle notebook still runs as is. The notebook was rebuilt.
+
+**Results** (global settings, the same for all subjects; E MI runs 2–6, mean of 9 subjects)
+
+Tuned settings: on 0.55, off 0.45, refractory 2 s, peak mode; dwell 1.0 s (none, online), 0.6 s (calib).
+
+| Detector | Trials caught | False / min (MI runs) | False / min (idle) | Precision | Median latency from cue |
+|---|---|---|---|---|---|
+| none | 0.55 | 0.54 | 2.16 | 0.90 | 4.7 s |
+| calib | 0.66 | 0.70 | 2.12 | 0.87 | 4.5 s |
+| online | 0.68 | 0.78 | 3.64 | 0.86 | 4.8 s |
+
+**Analysis / notes**
+- Per-subject tuning on run 1 gave no gain over the global settings, so one setting for everyone is enough.
+- Correct segments hold 3.4 s of imagery on average, so the 4-class classifier gets mostly clean MI.
+- The latency is about 4.5–5 s from the cue because P(MI) is for the 4 s window ending now and peaks near the end of the imagery.
+- The idle false-event rate is the weak spot, worst for `online` (3.6 / min), because AdaBN keeps adapting during long rest. `calib` has the best trade-off.
+
+**Decisions / next steps**
+- [ ] Feed the event segments to the 4-class ATCNet (`code/Inference_pipeline/run_mi_classifier.py`) and score end-to-end accuracy per trial.
+- [ ] Reduce idle false events: a higher `on` during long rest, or freeze AdaBN updates while no event is pending.
+
+### 2026-12-07 (Mon, evening): MI detector results (Kaggle) + live replay dashboard (`code/mi_detector/realtime/`)
+
+**Kaggle run `induwarailukkumbura/mi-detector`** (full: 9 subjects, 3 seeds, K1, 4 s windows). Output in `results/mi_detector/mi_detector_out/`. Scored on E MI runs 2–6, mean over subjects:
+
+| mode | window AUC | balanced acc | trials hit | idle time ≥ 0.5 |
+|---|---|---|---|---|
+| none | 0.807 | 0.687 | 0.89 | 0.36 |
+| calib | 0.801 | 0.731 | 0.87 | **0.16** (p = 0.027 vs none) |
+| online | 0.820 | **0.746** (p = 0.020 vs none) | **0.95** | 0.44 |
+
+- Per-subject AUC ranges from 0.57–0.69 (A02, worst; online helps it most) to 0.93 (A07). A05 `none` is above threshold 92 % of the idle time, `calib` brings it down to 12 %.
+- `online` separates MI from rest best, but it drifts up during the idle runs, as seen in the local check. `calib` is the safest against false alarms.
+- A local replay of A01E reproduces the Kaggle timeline: max difference 2e-7 (none), 2e-6 (online), 3e-4 (calib; the calibration batches are shuffled).
+
+**Live dashboard**
+- `realtime_server.py` plays A0xE.mat at real speed in 0.1 s blocks through `StreamingDetector` (none / calib / online in parallel threads) and sends server-sent events to `dashboard.html`. Standard library only.
+- The page shows:
+  - the dataset screen (cross / arrow), the phase and trial;
+  - P(MI) bars and an MI/REST lamp with a threshold slider;
+  - a scrolling EEG (C3 Cz C4) + P(MI) chart over the dataset timeline;
+  - the whole-session strip with every imagery period coloured by class;
+  - a running score.
+- Controls: subject, pause, next run, restart at the MI runs, speed 0.5–10×.
+- Run: `python MI_BCI/code/mi_detector/realtime/realtime_server.py --subject 1` → http://localhost:8765 (also in `.claude/launch.json`).
+- Speed:
+  - `TrackBN` now uses `F.batch_norm`: 33 → 24 ms per detector per block, with identical outputs.
+  - The three detectors now run in parallel threads: 112 → 40–65 ms per 0.1 s block.
+  - Checked: 20.1 s of EEG in 20.0 s wall time; 10× played 80 s in 8 s.
+- Fixed during testing: the class labels had been overwritten by the window targets (all trials showed as left hand); the chart canvas kept growing taller.
+
+**Next**
+- [ ] The rule that cuts MI segments from P(MI) (threshold + dwell / refractory), shown live on the same page.
+- [ ] Join it with the 4-class classifier (`Inference_pipeline/run_mi_classifier.py`).
+
+### 2026-12-07 (Mon, later): MI-vs-rest detector notebook (`code/mi_detector/mi_detector_tcnet.ipynb`)
+
+**Why:** stage 1 of the realtime pipeline. Detect MI vs rest/idle on the continuous stream and output a confidence timeline. A rule (not a network, to be written later) will cut the MI segment and hand a 4 s window to the 4-class classifier. Based on Sayuru's v2 notebook, reduced to EEG-TCNet, with 4 s windows and AdaBN.
+
+**Design**
+- Data: BNCI horizon `.mat`, all runs in recording order. The 3 EOG runs (eyes open, eyes closed, eye movements) are used as idle data, plus 6 MI runs. Causal Butterworth 4–40 Hz per run; K1 channels (switch: global16 / all22).
+- Labels: rest = fixation 0–2 s + break after 6 s + EOG runs; MI = 2.5–6 s; 2.0–2.5 s unlabelled. 4 s windows every 20 ms, with a soft label = MI fraction of the labelled samples.
+- EEG-TCNet (3.9k parameters) with a binary head and an auxiliary 4-class head (weight 0.3). EA per subject, augmentation (scale, noise, channel dropout, mixup). Pretrained on all T sessions, then fine-tuned per subject; ensemble of 3 seeds.
+- Test: `StreamingDetector` (in `mi_detector_lib.py`, saved with the outputs for local inference) streams each E session and outputs P(MI) every 0.1 s, under three test-time settings:
+  - `none`;
+  - `calib`: EA + AdaBN statistics from E MI run 1, then frozen;
+  - `online`: causal EA + BN statistics, prior = 60 s of training statistics.
+  Scored on E MI runs 2–6.
+- Saved: `bundle_K1_A0x.pt` (all seeds + R_T + config), state_dicts, pretrained weights, `timeline_K1_A0xE.csv.gz`, metrics, figures, zip.
+
+**Local checks (CPU)**
+- Full pipeline runs in smoke mode.
+- Streaming output = direct forward pass (max difference 1.5e-7). Feeding 0.1 s blocks = feeding the whole run.
+- 5.5 ms per online decision on CPU.
+- A01 only, 1 seed, 40 epochs from scratch: E window AUC 0.74 (`none`) / 0.72 (`calib`) / 0.73 (`online`); trials detected 76 / 86 / 86 %. Not a result, just proof that it learns.
+- Watch: `online` starts adapting on the E EOG runs (idle only), and the idle runs then cross 0.5 more often (44 % vs 4 % of the time for A01).
+
+**Next**
+- [ ] Run on Kaggle (GPU, attach `bci-iv-2a-mat-horizon`), download to `results/mi_detector/`.
+- [ ] Write the rule that cuts MI segments from the P(MI) timeline, then join it with the 4-class classifier.
+
+### 2026-12-07 (Mon): input time window per model: ours vs papers vs dataset
+
+**Work done**
+- Checked the EEG input window used by each model in our code, in the original papers/repos, and in the dataset descriptions. Times below are on the BCI IV-2a trial clock (fixation + beep at 0 s, cue at 2 s for 1.25 s, MI until 6 s); 250 Hz.
+
+| Model | Our runs | Paper says | Original repo config |
+|---|---|---|---|
+| ATCNet | 1.5–6.0 s (1125 samples), all ATCNet/EEGNet/TCFormer notebooks | T = 1125 only (no time stated in paper) | `preprocess.py`: 1.5–6 s (−0.5 s to +4 s around cue) |
+| EEG-TCNet (ATCNet's base) | — | 0.5 s before cue to end of MI = 4.5 s, 1125 samples | same as ATCNet |
+| TCFormer | 1.5–6.0 s (1125), reused ATCNet loader | not stated in paper (only "MI in the middle 4 s") | `tcformer.yaml`: cue → cue+4 s = 2–6 s, 1000 samples (ATCNet/TS-SEFFNet configs in that repo use −0.5 s → 1125) |
+| EEG Conformer | 2–6 s (1000) in `conformer_2a_kaggle.py` / `preprocessing/data.py` | [2, 6] s, 4–40 Hz; 2b: [3, 7] s | same |
+| EEGNet | — | [0.5, 2.5] s after cue (= 2.5–4.5 s), 128 Hz | TCFormer repo: same, 256 samples |
+| Shallow/Deep ConvNet (Schirrmeister 2017) | — | 0.5–4 s after cue (= 2.5–6 s) | TCFormer repo: 875 samples |
+| CTNet | — | [2, 6] s, 1000 samples; 2b [3, 7] s | cue → +4 s |
+
+- Datasets: 2a MI period is 2–6 s (4 s); 2b cue/MI from 3 s to 7.5 s (screening sessions MI 3–7 s). Competition scored kappa per time point and took the maximum, so no single official window.
+- Note: `Research Papers/deepconvnet.pdf` is actually a second copy of the EEGNet paper.
+
+**Analysis / notes**
+- Our TCFormer runs use 1.5–6 s, not the 2–6 s of the TCFormer paper's own config. Comparisons to TCFormer's reported numbers are therefore not same-window; the extra 0.5 s pre-cue is ATCNet's choice.
 ### 2026-12-04 (Fri, afternoon): quick check of the ASR preprocessing (`code/asr_validation_eegnet.ipynb`)
 
 **Work done**

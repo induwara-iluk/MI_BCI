@@ -1,0 +1,4 @@
+montage,align,subjects,source_val_acc,target_zero_shot,best_epoch,target_adabn
+K1,ea,9,74.8,60.0,91.0,63.9
+K1,z,9,72.9,55.6,134.0,61.8
+ch22,ea,8,83.2,67.1,88.5,71.5

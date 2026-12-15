@@ -1,0 +1,24 @@
+# Python / environments
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Claude Code worktrees
+.claude/worktrees/
+
+# git bundle backups
+*.bundle
+
+# raw datasets (download from Kaggle / BNCI instead)
+*.gdf
+*.mat
+code/Inference_pipeline/BCI_iv E files/
+
+# bulky or regenerable experiment outputs
+results/**/logs/
+*.log
+*.err
+*.zip
+*.pkl
+results/**/*.h5
