@@ -1,0 +1,35 @@
+{
+  "preprocessing": "wavelet_soft_6_full",
+  "input_dir": "/kaggle/input/notebooks/roshelleperera/wavelet-based-eeg-preprocessing/wavelet_datasets/wavelet_soft_6",
+  "data_field": "X",
+  "channels": [
+    "C3",
+    "Cz",
+    "C4",
+    "CP3",
+    "CP1",
+    "CPz",
+    "CP2",
+    "CP4"
+  ],
+  "subjects": [
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A07",
+    "A08",
+    "A09"
+  ],
+  "model": "EEG-TCNet + ATCNet (v2 training)",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "event_threshold": 0.6,
+  "calibration_run": 0,
+  "run_tag": "20261215_0701"
+}

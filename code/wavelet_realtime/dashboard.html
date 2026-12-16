@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Causal MI pipeline: live</title>
+<style>
+:root{--ink:#191919;--ink2:#5f5f5f;--line:#e4e4e4;--bg:#f6f6f4;--card:#fff;--hit:#1e9e5a;--false:#d64545;--cue:#c9a227}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#fff}
+h1{font-size:17px;margin:0}#status{color:var(--ink2);font-size:13px;flex:1}
+button{font:inherit;padding:4px 12px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer}
+main{display:grid;grid-template-columns:300px 1fr;gap:14px;padding:14px 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+h2{font-size:13px;margin:0 0 8px;color:var(--ink2);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#screen{height:170px;border-radius:8px;background:#111;display:flex;align-items:center;justify-content:center;color:#fff;font-size:64px;position:relative}
+#phase{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:12px;color:#aaa}
+#lamp{margin-top:12px;border-radius:8px;padding:14px;text-align:center;font-size:18px;font-weight:700;background:#eee;color:#666;transition:background .2s}
+#lamp.mi{background:#ffe7b3;color:#7a5200}#lamp.ans{background:#d7f2e2;color:#0d5c34}#lamp.wrong{background:#fadcdc;color:#8a1f1f}
+#lampsub{font-size:12px;font-weight:400;margin-top:4px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-variant-numeric:tabular-nums;font-size:13px}.kv span:nth-child(odd){color:var(--ink2)}
+.kv b{text-align:right}
+canvas{width:100%;display:block}.right{display:grid;gap:14px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--ink2);font-weight:600;position:sticky;top:0;background:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink2);margin-top:4px}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.bars{display:grid;grid-template-columns:70px 1fr 40px;gap:3px 8px;font-size:12px;align-items:center;margin-top:10px}
+.bar{height:10px;background:#eee;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
+</style></head><body>
+<header><h1>Causal MI pipeline · live</h1><div id="status">connecting…</div>
+<label style="font-size:13px">window <select id="span"><option>10</option><option selected>20</option><option>40</option></select> s</label>
+<button id="pause">Pause</button></header>
+<main>
+<div style="display:grid;gap:14px;align-content:start">
+ <section class="card"><h2>What the subject sees</h2><div id="screen"><span id="sym">·</span><div id="phase"></div></div>
+  <div id="lamp">REST<div id="lampsub">waiting for motor imagery</div></div>
+  <div class="bars" id="bars"></div></section>
+ <section class="card"><h2>Running score</h2><div class="kv" id="score"></div></section>
+ <section class="card"><h2>Pipeline</h2><div class="kv" id="pipe"></div></section>
+</div>
+<div class="right">
+ <section class="card"><h2 id="rec">Live timeline</h2><canvas id="tl" height="380"></canvas>
+  <div class="legend"><span><i class="sw" style="background:#257de0"></i>left hand</span><span><i class="sw" style="background:#f47230"></i>right hand</span>
+  <span><i class="sw" style="background:#6a4ce2"></i>feet</span><span><i class="sw" style="background:#00a3a3"></i>tongue</span>
+  <span>shaded = imagery 3–6 s · top strip = cue arrow</span><span>P(MI) grey · HMM black · dashed threshold</span>
+  <span>▲ detection (<b style="color:var(--hit)">MI</b>/<b style="color:var(--false)">rest</b>/<b style="color:var(--cue)">cue</b>) · ● class answer</span></div></section>
+ <section class="card"><h2>Detections → 4-class answers</h2><div style="max-height:300px;overflow:auto"><table id="log"><thead><tr>
+ <th>#</th><th>time s</th><th>where</th><th>trial</th><th>trial time</th><th>true</th><th>answer</th><th>conf</th><th>after</th><th>ms</th></tr></thead><tbody></tbody></table></div></section>
+</div></main>
+<script>
+const CL=["left_hand","right_hand","feet","tongue"],CC=["#257de0","#f47230","#6a4ce2","#00a3a3"],ARROW={left_hand:"←",right_hand:"→",feet:"↓",tongue:"↑"};
+let S={rec:null,eeg:[[],[],[]],et:[],dec:[],events:[],answers:{},t:0,thr:.6,onsets:[],labels:[],fs:250,decim:5},span=20,paused=false;
+const f=(v,d=2)=>v==null||isNaN(v)?"–":(+v).toFixed(d),pct=v=>v==null?"–":(100*v).toFixed(1)+"%";
+document.getElementById("span").onchange=e=>span=+e.target.value;
+document.getElementById("pause").onclick=()=>{paused=!paused;fetch("/control?"+(paused?"pause":"resume"));document.getElementById("pause").textContent=paused?"Resume":"Pause"};
+const es=new EventSource("/events");es.onmessage=m=>handle(JSON.parse(m.data));
+let pipeInfo={};
+function kv(id,o){document.getElementById(id).innerHTML=Object.entries(o).map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join("")}
+function handle(m){
+ if(m.type==="hello"){S.fs=m.fs;S.decim=m.decim;pipeInfo={subject:"A0"+m.subject,classifier:m.version,speed:m.speed+"×"};kv("pipe",pipeInfo)}
+ else if(m.type==="status"){document.getElementById("status").textContent=m.text}
+ else if(m.type==="calibrated"){S.thr=m.event.threshold;Object.assign(pipeInfo,{"calibration":m.seconds+" s","calib run detected":m.calib_detected+"/"+m.calib_trials,
+   "answer window":`${f(m.decide.L1)}–${f(m.decide.L2)} s after detection`,"detector thr":Object.entries(m.detector_thr).map(([k,v])=>k+" "+f(v,2)).join(", ")});kv("pipe",pipeInfo)}
+ else if(m.type==="recording"){S.rec=m;S.eeg=[[],[],[]];S.et=[];S.dec=[];S.events=[];S.answers={};S.onsets=m.onsets;S.labels=m.labels;document.getElementById("rec").textContent="Live timeline · "+m.name}
+ else if(m.type==="tick"){S.t=m.t;
+  if(m.eeg&&m.eeg[0].length){for(let c=0;c<3;c++)S.eeg[c].push(...m.eeg[c]);for(let k=0;k<m.eeg[0].length;k++)S.et.push(m.eeg_start+k*S.decim/S.fs)}
+  for(const d of m.dec)S.dec.push(d);
+  const cut=S.t-60;while(S.et.length&&S.et[0]<cut){S.et.shift();for(let c=0;c<3;c++)S.eeg[c].shift()}while(S.dec.length&&S.dec[0][0]<cut)S.dec.shift();
+  if(m.events)for(const e of m.events){S.events.push(e);addRow(e);lamp("mi",`MI detected`,`${e.type==="hit"?"during imagery":e.type==="false"?"during rest":e.type} · answer in ${f(e.answer_in,1)} s`)}
+  if(m.results)for(const r of m.results){S.answers[r.event]=r;updRow(r);lamp(r.ok===false?"wrong":"ans",`→ ${r.label.replace("_"," ")}`,`confidence ${f(r.conf)}${r.true?" · true: "+r.true.replace("_"," "):""}`);bars(r.probs)}
+  screen(m.trial);
+  const s=m.score;kv("score",{"trials so far":s.trials,"detected (TPR)":pct(s.TPR),"precision":pct(s.precision),"false / min rest":f(s.fa_rest),
+   "events / min idle":f(s.fa_idle),"class acc. on detected":pct(s.acc_hits),"end to end":pct(s.e2e),"detection after MI start":f(s.latency)+" s","answer after MI start":f(s.answer)+" s"});
+  pipeInfo["compute / 0.1 s"]=f(m.ms,1)+" ms";pipeInfo["preprocessing lag"]=f(m.lag_s,2)+" s";kv("pipe",pipeInfo)}
+}
+let lampT=0;function lamp(c,t,sub){const l=document.getElementById("lamp");l.className=c;l.innerHTML=t+`<div id="lampsub">${sub}</div>`;lampT=performance.now()}
+setInterval(()=>{if(performance.now()-lampT>4000){const l=document.getElementById("lamp");l.className="";l.innerHTML='REST<div id="lampsub">waiting for motor imagery</div>'}},500);
+function bars(p){document.getElementById("bars").innerHTML=CL.map((c,i)=>`<span>${c.replace("_"," ")}</span><div class="bar"><i style="width:${100*p[i]}%;background:${CC[i]}"></i></div><span>${f(p[i])}</span>`).join("")}
+function screen(tr){const sym=document.getElementById("sym"),ph=document.getElementById("phase");
+ if(!tr||!S.rec||!S.rec.mi){sym.textContent=S.rec&&!S.rec.mi?"":"·";ph.textContent=S.rec&&!S.rec.mi?S.rec.name+" (no task)":"";return}
+ sym.textContent=tr.phase==="fixation"?"+":tr.phase==="cue"?ARROW[tr.label]:tr.phase==="imagery"?"+":"";sym.style.color=tr.phase==="cue"?CC[CL.indexOf(tr.label)]:"#fff";
+ ph.textContent=`trial ${tr.k} · ${tr.t.toFixed(1)} s · ${tr.phase}${tr.phase==="imagery"?" ("+tr.label.replace("_"," ")+")":""}`}
+const tb=document.querySelector("#log tbody");
+function addRow(e){const tr=document.createElement("tr");tr.id="ev"+e.event;const col=e.type==="hit"?"var(--hit)":e.type==="cue"?"var(--cue)":"var(--false)";
+ tr.innerHTML=`<td>${e.event}</td><td>${f(e.t,1)}</td><td style="color:${col}">${e.type}</td><td>${e.trial??"–"}</td><td>${f(e.trial_t)}</td><td>${e.true?e.true.replace("_"," "):"–"}</td><td class="a">…</td><td class="c"></td><td>${f(e.answer_in,1)} s</td><td class="ms"></td>`;tb.prepend(tr)}
+function updRow(r){const tr=document.getElementById("ev"+r.event);if(!tr)return;tr.querySelector(".a").innerHTML=r.label.replace("_"," ")+(r.ok==null?"":r.ok?" ✓":" ✗");
+ tr.querySelector(".c").textContent=f(r.conf);tr.querySelector(".ms").textContent=r.ms}
+const cv=document.getElementById("tl");
+function draw(){requestAnimationFrame(draw);const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(cv.width!==Math.round(r.width*d)){cv.width=r.width*d;cv.height=380*d;cv.style.height="380px"}
+ const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);const W=r.width,H=380,L=40,R=10;g.clearRect(0,0,W,H);if(!S.rec)return;
+ const t1=S.t,t0=t1-span,X=t=>L+(t-t0)/span*(W-L-R);g.font="11px system-ui";
+ // trials
+ S.onsets.forEach((o,i)=>{const t=o/S.fs,c=CC[CL.indexOf(S.labels[i])];if(t+8<t0||t>t1)return;g.fillStyle=c+"1f";g.fillRect(X(t+3),20,X(Math.min(t+6,t1))-X(t+3),H-40);
+  g.fillStyle=c;g.fillRect(X(t+2),4,Math.max(2,X(Math.min(t+3.25,t1))-X(t+2)),10);g.strokeStyle="#ddd";g.beginPath();g.moveTo(X(t),16);g.lineTo(X(t),H-20);g.stroke();
+  g.fillStyle="#888";g.fillText("trial "+(i+1),X(t)+3,28)});
+ // EEG
+ const eh=(H-60)*.55,base=[40+eh*.17,40+eh*.5,40+eh*.83];g.lineWidth=1;
+ for(let c=0;c<3;c++){g.strokeStyle="#6b8fb3";g.beginPath();let st=false;for(let k=0;k<S.et.length;k++){if(S.et[k]<t0)continue;const x=X(S.et[k]),y=base[c]-S.eeg[c][k]*1.2;st?g.lineTo(x,y):g.moveTo(x,y);st=true}g.stroke();
+  g.fillStyle="#5f5f5f";g.fillText(["C3","Cz","C4"][c],6,base[c]+4)}
+ // probabilities
+ const pt=40+eh+10,pb=H-24,Y=p=>pb-p*(pb-pt);g.strokeStyle="#ddd";g.strokeRect(L,pt,W-L-R,pb-pt);
+ g.setLineDash([4,3]);g.strokeStyle="#aaa";g.beginPath();g.moveTo(L,Y(S.thr));g.lineTo(W-R,Y(S.thr));g.stroke();g.setLineDash([]);
+ for(const [k,col,lw] of [[1,"#9a9a9a",1],[2,"#191919",1.8]]){g.strokeStyle=col;g.lineWidth=lw;g.beginPath();let st=false;for(const dd of S.dec){if(dd[0]<t0)continue;const x=X(dd[0]),y=Y(dd[k]);st?g.lineTo(x,y):g.moveTo(x,y);st=true}g.stroke()}
+ g.lineWidth=1;g.fillStyle="#5f5f5f";g.fillText("P(MI)",4,pt+10);g.fillText("1",L-12,pt+8);g.fillText("0",L-12,pb);
+ for(const e of S.events){if(e.t<t0)continue;const x=X(e.t),col=e.type==="hit"?"#1e9e5a":e.type==="cue"?"#c9a227":"#d64545";g.fillStyle=col;g.beginPath();g.moveTo(x,pb-2);g.lineTo(x-6,pb+10);g.lineTo(x+6,pb+10);g.fill();
+  const a=S.answers[e.event];if(a&&a.t>=t0){const xa=X(a.t);g.strokeStyle=col;g.setLineDash([2,2]);g.beginPath();g.moveTo(x,pb-4);g.lineTo(xa,pt+14);g.stroke();g.setLineDash([]);
+   g.fillStyle=CC[CL.indexOf(a.label)];g.beginPath();g.arc(xa,pt+14,6,0,7);g.fill();g.fillStyle="#191919";g.fillText(a.label.split("_")[0]+(a.ok==null?"":a.ok?" ✓":" ✗"),xa+8,pt+18)}}
+ g.fillStyle="#5f5f5f";g.textAlign="center";for(let t=Math.ceil(t0/2)*2;t<=t1;t+=2)g.fillText(t.toFixed(0)+" s",X(t),H-6);g.textAlign="left"}
+draw();
+</script></body></html>

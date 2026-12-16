@@ -26,13 +26,15 @@ Ongoing lab notebook for the motor-imagery BCI final-year project: what was done
 | 5-class (rest + 4 MI), K1 | **74.6%** 5-class online (TCFormer base, EA + online EA/BN, 3 seeds, 2026-12-12). MI-vs-rest AUC 98.6%, but with argmax rest recall is 79% (21% false MI during rest) at 99% MI sensitivity. Cue-locked only; in a sliding window it failed (rest = timing artefact). After fine-tuning on all window positions + HMM decoder (2026-12-14): **43%** trials right end to end on E vs 38-40% for the two-step pipeline |
 | Noise threshold (single seed) | Mean Δ over 9 subjects < ~3 pp and single-subject Δ < ~5 pp are noise (3 independent runs of TCFormer K1: per-subject SD 3.4 pp) |
 | Montage / window check (2026-12-15) | K1C56 (C5/C6 instead of CP1/CP2) **79.9%** vs K1 78.0% online (+1.9 pp, 7/9, better in all 3 seeds, but p = 0.07–0.11, n.s.; no gain without adaptation). Window start 2.0 s ≈ 1.5 s (+1.4, n.s.); starting at 2.5 s or later costs 4–17 pp, so the first 0.5 s after the cue is essential |
+| Wavelet two-stage pipeline (2026-12-16) | Raw 22 ch → K1 → causal filter + wavelet soft 6× (bit-exact with Sayuru's files) → detector → TCFormer time_shift. On E runs 2–6 (9 subj.): TPR 79.0%, precision 82.8%, class right on detected 68.3%, **end to end 54.0%** (5-class sliding window: 43%). Detection 1.37 s, answer 2.93 s after MI start. 5.6 false events/min in no-task recordings. ~7× faster than real time on CPU (`code/wavelet_realtime/`) |
 | Next step | Confirm K1C56 (more seeds / K1C56 + 2.0–6.0 window); LOSO pretraining + online EA/AdaBN; the online pipeline on ATCNet and 22 ch; CPU latency |
 
 ## Experiment index
 
 | Date | Experiment | Montage(s) | Headline | Folder / notebook |
 |---|---|---|---|---|
-| 2026-12-15 | TCFormer cue_aligned vs time_shift (±1 s) + Sayuru's detector on wavelet_soft_6 full sessions, weights saved (notebooks ready, not run) | K1 | pending | `code/wavelet_pipeline/` |
+| 2026-12-16 | Causal 2-stage pipeline on raw E: K1 + causal notch/band-pass + wavelet soft 6× → Sayuru's detector (wav6K1) → TCFormer share_trans time_shift (on\|cum), replay of all 9 subjects | K1 | TPR **79.0%**, precision 82.8%, FA 2.47/min rest, 5.6/min idle; class right on detected 68.3%; **end to end 54.0%**; answer 2.9 s after MI start | `results/wavelet_realtime/`, `code/wavelet_realtime/` |
+| 2026-12-15 | TCFormer cue_aligned vs time_shift (±1 s) + Sayuru's detector on wavelet_soft_6 full sessions, weights saved (Kaggle `time-shifted-tc-former`, `detector-wavelet`) | K1 | at the cue on\|cum: cue_aligned **73.0** vs time_shift 70.2; off the cue time_shift wins by +6.8 to +10.4 pp (9/9, p = 0.004). Detector T→E: TPR 0.790, 2.48 FP/min rest, AUC 0.686 | `results/tcformer_wavelet/`, `results/detector_wavelet/`, `code/wavelet_pipeline/` |
 | 2026-12-14 | 5-class sliding window: fine-tune on every window position of T (+ no-task rest) + HMM decoder, decoder tuned on held-out T | K1 | E end-to-end correct trials **43%** (vs 20% before, two-step 38-40%), class right of hits 67%, FA 1.3/min | `results/sliding_5class_ft/`, `code/sliding_5class/` |
 | 2026-12-15 | K1 vs K1C56 (CP1/CP2 → C5/C6) + K1 time windows (6 windows), share_trans + EA + on\|cum, 3 seeds (Kaggle `k1-improved-timeshifts`, 189/189 jobs) | K1, K1C56 | K1C56 79.9 vs 78.0 on\|cum (+1.9, 7/9, n.s.); stored +0.5 (n.s.); window 2.0–6.0 79.4 (+1.4, n.s.); later starts −4 to −17 pp | `results/channel_window/`, `code/tcformer_k1_c56_windows.ipynb` |
 | 2026-12-12 | 5-class TCFormer (rest + 4 MI): share_trans / base + EA + online EA/BN, MI-only sr+mirror, 3 seeds, 3.5 s windows (Kaggle `rest-and-classes`, 54/54 jobs) | K1 | 5-class **74.6** (base, on\|cum) / 73.8 (share); MI-vs-rest AUC 98.6, MI sensitivity 99.3, rest recall only 79.3; 4-class MI inside the 5-class model 70.4–71.3 (vs 78.9 for the 4-class model) | `results/tcformer_5class/`, `code/tcformer_5class_rest.ipynb` |
@@ -58,6 +60,76 @@ Full write-up with figures for the Sep–Oct rows: `Models/EARLY_EXPERIMENTS_Sep
 ---
 
 ## Daily entries
+
+### 2026-12-16 (Wed, afternoon): causal two-stage pipeline on wavelet data, realtime demo + analysis dashboard (`code/wavelet_realtime/`)
+
+**What was done.**
+- Downloaded the outputs of both Kaggle notebooks:
+  - `results/detector_wavelet/`: 54 detector weights and the P(MI) streams.
+  - `results/tcformer_wavelet/`: 27 + 27 TCFormer weights and the predictions.
+- Downloaded only `wavelet_datasets/wavelet_soft_6` from Roshelle's notebook (full sessions, not `dev_split`).
+- Built a new, fully causal pipeline that starts from **raw** 22-channel EEG:
+  - Channel reduction to K1.
+  - Causal 50 Hz notch + 4–40 Hz band-pass.
+  - Causal wavelet cleaning: db4, soft threshold 6× the eyes-closed σ, 0.1 s blocks, 0.1 s look-ahead.
+  - MI detector every 0.1 s: EEG-TCNet + ATCNet × 3 seeds, EA, HMM, event rule (0.6 for 0.5 s, 2 s refractory).
+  - On each event, TCFormer `time_shift` (3 seeds, online EA + BN) gives the class.
+- Calibration uses only the start of the E session: the eyes-closed recording sets the wavelet σ; MI run 1 sets the detector EA/thresholds, warms up the classifier and tunes the answer delay. Runs 2–6 are scored.
+- Built 3 tools:
+  - `replay.py` scores all subjects.
+  - `viewer.py` builds the analysis dashboard (`results/wavelet_realtime/dashboard.html`).
+  - `realtime_server.py` + `dashboard.html` are the live demo at 1× speed (`http://localhost:8770`).
+
+**Checks.**
+- The streaming preprocessing is bit-exact with Sayuru's `wavelet_soft_6` files: 18/18 sessions, max |diff| 0.0 µV.
+- Detector streams vs Kaggle: max |diff| ≤ 1.5e-6; events identical (A01, A02). On all 9 subjects the replay gives TPR 0.790 / 2.47 FA/min of rest, the same as Kaggle (0.790 / 2.48).
+- Classifier on|cum probabilities vs Kaggle predictions: max |diff| 2.4e-4 (A01 s1).
+- Pushing 0.1 s or 2 s chunks gives identical events and answers.
+- Bug fixed: an event in the first 4 s of a recording asked for a window before sample 0.
+
+**Results (E runs 2–6, 240 trials per subject, `time_shift` classifier).**
+
+| | TPR | precision | FA/min rest | FA/min idle | class right on detected | end to end | answer after MI start (s) |
+|---|---|---|---|---|---|---|---|
+| A01 | 79.2 | 87.6 | 1.69 | 4.96 | 73.7 | 58.3 | 1.90 |
+| A02 | 62.5 | 79.2 | 2.50 | 6.26 | 62.0 | 38.8 | 3.16 |
+| A03 | 91.7 | 88.4 | 1.81 | 4.44 | 89.5 | 82.1 | 2.93 |
+| A04 | 95.8 | 94.7 | 0.81 | 6.47 | 57.8 | 55.4 | 3.63 |
+| A05 | 80.0 | 75.3 | 3.94 | 6.23 | 56.8 | 45.4 | 3.39 |
+| A06 | 75.0 | 79.8 | 2.87 | 5.81 | 57.2 | 42.9 | 3.16 |
+| A07 | 87.9 | 94.2 | 0.81 | 5.06 | 64.0 | 56.3 | 1.43 |
+| A08 | 68.8 | 75.7 | 3.31 | 5.49 | 81.2 | 55.8 | 3.11 |
+| A09 | 70.4 | 70.1 | 4.50 | 5.43 | 72.2 | 50.8 | 3.63 |
+| **mean** | **79.0** | **82.8** | **2.47** | **5.57** | **68.3** | **54.0** | **2.93** |
+
+**Analysis.**
+- End to end **54.0%** of trials are detected and given the right class. This beats the 5-class sliding window (43%) and the old two-step pipeline (38–40%).
+- On detected trials the class is right 68.3% of the time. That is close to the offline time_shift accuracy at shifted windows (66–71%), so the hand-off costs little.
+- The detector is the main loss: 21% of trials are never detected.
+- During no-task recordings the detector fires 5.6 times per minute, about 2× its rate during rest periods inside the runs. The no-task recordings (eye movements, eyes closed) differ from the rest data it was trained on.
+- Classification right after the event is weak, so the tuned answer delay is mostly 1.5–2.0 s after detection. That makes the class answer come 2.9 s after MI start (detection itself at 1.4 s).
+
+**Decisions / next.**
+- [ ] Run the replay with `--version cue_aligned` for comparison.
+- [ ] Lower the idle false events: train the detector with no-task recordings as rest, or use a stricter rule while no trial is expected.
+- [ ] Try the raw (non-wavelet) detector in the same pipeline: on Sayuru's dev split raw had a better AUC (0.758 vs 0.722).
+
+### 2026-12-16 (Wed): new opening slides for the mid-review (no experiments)
+
+**Work done**
+- Built `Our Documentation/Mid Review/mid_review_opening.pptx` in the mid-review theme: title + 6 slides (project, problem, method, two challenges, goal / deliverables / scope, block diagram), with speaker notes. Meant to replace slides 1-4 of `mid_review.pptx`, which was not changed.
+- Converted the feasibility PDF to an editable PowerPoint, same 30 slides and order: `Our Documentation/Feasibility/FYP_Feasibility_Presentation.pptx`. The mid-review opening will be edited by hand from this file.
+- The block diagram separates the offline path (channel selection, training) from the live path (acquisition, preprocessing, stage 1 MI / idle, stage 2 4-class, command), and tags each block with the challenge it answers (1 = low channel count, 2 = real-time).
+
+**Notes**
+- The only result quoted is the plain ATCNet drop 80.7 -> 73.3% (22 -> 8 ch, 9 seeds).
+- The diagram says "artifact removal" without naming a method, because the current deck says ASR while the newer work uses wavelet thresholding.
+
+**Next steps**
+- [ ] Merge into `mid_review.pptx`; decide ASR vs wavelet wording in the later slides.
+- [ ] Add the source of the MI-BCI overview picture (slide 2).
+
+---
 
 ### 2026-12-15 (Tue, late night): two Kaggle notebooks on Sayuru's wavelet data, weights saved (`code/wavelet_pipeline/`)
 
@@ -106,6 +178,9 @@ Full write-up with figures for the Sep–Oct rows: `Models/EARLY_EXPERIMENTS_Sep
 **Work done**
 - Went through every result folder under `Models/` and wrote `Models/EARLY_EXPERIMENTS_Sep-Oct_2026.md`: 9 experiments in time order, with setup, tables and figures. The figures were copied to `Models/history_images/`.
 - Built a 9-slide progress deck in the mid-review theme: `Our Documentation/Progress Presentation/model_progress.pptx` (Conformer → ATCNet → K1 → fine-tuning ×2 → TCFormer + EA/AdaBN → shared transformer → pipeline). Speaker notes on every slide; the demo-video slot on slide 9 is still empty.
+- Traced how K1 was chosen and built a 9-slide channel-selection deck: `Our Documentation/Channel Selection Presentation/channel_selection.pptx`. Lineage: Sep 17 CSD coherence redundancy + Borda (top survivors CP3 CP4 Cz CPz) → Sep 24 dendrogram sets v1 on Conformer → Oct 8 mRMR with MI-vs-rest relevance (v2 no CSD, v3 CSD = **I1** C5 C1 Cz C2 C6 CPz CP2 Pz) → Oct 12 ATCNet sweep (8 ch 69.9%) → ~Nov 30 1-seed 8-ch head-to-head, K1 74.2 / R2 71.4 / R1 70.4 / R3 69.6 / I1 69.2 → K1 fixed.
+- K1 is **hand-picked** (labelled "user-defined" in `atcnet.ipynb`; I1 = mRMR, R1–R3 = random seeds 101–103). What "K" stands for is not written down anywhere.
+- Caveat found: the 9-seed run (channel_attention notebook) covered only ch22 and K1. "I1 71.3% over 9 seeds" in `montage.json` has no run behind it; the montage choice itself rests on one seed (K1 − best random = 2.8 pp, within noise). Proposed a quick redo: 4-class relevance mRMR on CSD + candidates (K1, I1, 4-class mRMR, Borda top-8, K1C56, 3 random), 9 subj × 3 seeds, paired vs K1.
 - Corrected the dates in the experiment index. The Conformer channel study ran on Sep 24, not Oct 13 (the Oct 13 folder is a re-download). Added rows that were missing: Conformer pretrain → fine-tune (Sep 25), ATCNet global-subset run (Oct 8), ATCNet mRMR run (Oct 12), Conformer paper-protocol run (Oct 13).
 
 **Findings worth remembering**
