@@ -1,0 +1,72 @@
+{
+  "preprocessing": "wavelet_soft_6",
+  "input_dir": "/kaggle/input/notebooks/roshelleperera/wavelet-based-eeg-preprocessing/wavelet_datasets/wavelet_soft_6",
+  "channels": [
+    "C3",
+    "Cz",
+    "C4",
+    "CP3",
+    "CP1",
+    "CPz",
+    "CP2",
+    "CP4"
+  ],
+  "fs": 250.0,
+  "subjects": [
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06",
+    "A07",
+    "A08",
+    "A09"
+  ],
+  "archs": {
+    "EEG-TCNet": "EEGTCNet",
+    "ATCNet": "ATCNet"
+  },
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "weight_pattern": "models/<arch>_wav6K1_seed<seed>_A0x.pt",
+  "model_kwargs": {
+    "n_ch": 8,
+    "n_samples": 500,
+    "n_classes": 2,
+    "n_aux": 4
+  },
+  "win_sec": 2.0,
+  "step_sec": 0.1,
+  "gt_rest": [
+    0.0,
+    2.0
+  ],
+  "gt_mi": [
+    3.0,
+    6.0
+  ],
+  "calib_run": 0,
+  "ea": "EA matrix from 2 s windows of the calibration run (every WIN_SEC), applied to every E run",
+  "calibration": "p -> sigmoid(logit(p) - logit(median p on the calibration run)), per network; ensemble = mean",
+  "event": {
+    "threshold": 0.6,
+    "dwell_sec": 0.5,
+    "refractory_sec": 2.0,
+    "rearm_delta": 0.1,
+    "rearm_hold_sec": 0.2
+  },
+  "hmm": {
+    "mi_dur_sec": 3.0,
+    "rest_dur_sec": 5.0
+  },
+  "training": {
+    "pre_lr": 0.001,
+    "pre_epochs": 150,
+    "ft_lr": 0.0003,
+    "ft_epochs": 150
+  }
+}

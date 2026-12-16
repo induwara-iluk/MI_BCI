@@ -1,0 +1,80 @@
+{
+ "exp_dir": "/kaggle/working/results/tcformer_wavelet",
+ "data_dir": "/kaggle/input/notebooks/roshelleperera/wavelet-based-eeg-preprocessing/wavelet_datasets/wavelet_soft_6",
+ "preproc": "wavelet_soft_6",
+ "montage": [
+  "C3",
+  "Cz",
+  "C4",
+  "CP3",
+  "CP1",
+  "CPz",
+  "CP2",
+  "CP4"
+ ],
+ "variant": "share_trans",
+ "window": [
+  2.0,
+  6.0
+ ],
+ "epoch_ext": [
+  1.0,
+  7.0
+ ],
+ "versions": {
+  "cue_aligned": {
+   "max_shift_s": 0.0,
+   "val_shifts_s": [
+    0.0
+   ]
+  },
+  "time_shift": {
+   "max_shift_s": 1.0,
+   "val_shifts_s": [
+    -1.0,
+    -0.5,
+    0.0,
+    0.5,
+    1.0
+   ]
+  }
+ },
+ "epochs": 500,
+ "aug": "sr+mirror",
+ "train": {
+  "lr": 0.0009,
+  "weight_decay": 0.001,
+  "betas": [
+   0.5,
+   0.999
+  ],
+  "warmup": 20,
+  "batch_size": 48
+ },
+ "sr_segments": 9,
+ "print_every": 125,
+ "tta": {
+  "n0": 10,
+  "alpha": 0.020833333333333332,
+  "late_from": 48
+ },
+ "conditions": [
+  "stored",
+  "on|cum"
+ ],
+ "eval_shifts_s": [
+  -1.0,
+  -0.75,
+  -0.5,
+  -0.25,
+  0.0,
+  0.25,
+  0.5,
+  0.75,
+  1.0
+ ],
+ "shift_conditions": [
+  "stored",
+  "on|cum"
+ ]
+}
